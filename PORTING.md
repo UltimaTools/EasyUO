@@ -65,6 +65,23 @@ Rules (enforced by `EasyUO.Common/Text/Latin1.cs` and its tests):
 - `Latin1.AssertRepresentable` is a `DEBUG`-only tripwire for a char above `U+00FF` that has
   leaked into the scripting layer.
 
+### Byte-string primitives
+
+`EasyUO.Common/Text/ByteString.cs` holds the Pascal string operations so the rules live once
+instead of being re-derived at ~250 call sites:
+
+- `Trim` strips every character `<= ' '` (tab, CR, LF, NUL), not .NET's Unicode whitespace set.
+- `Pos`/`LastPos` are 1-based and return 0 when absent.
+- `Copy` is 1-based and clamped, and keeps FPC's quirk that an index below 1 reduces the count
+  rather than being clamped (`Copy("abc", 0, 2)` is `"a"`).
+- `Delete`/`Insert` are 1-based and ignore nonsense indices, as FPC does.
+
+`NumberText` is the text↔number boundary: invariant formatting, and parsing that accepts
+leading spaces, an optional sign, decimal digits or `$`/`0x` hex -- the spellings `EuoConversion`
+allows. `VclColor` carries the three colour encodings (plain `$00BBGGRR`, LCL `$800000xx` system
+colours, and the Delphi 7 `$FF0000xx` values scripts read and write) with the original's
+`ColorToVcl`/`ColorFromVcl` conversions.
+
 ---
 
 ## 4. Two boundaries that did not exist in the Pascal build
@@ -158,13 +175,13 @@ dotnet test  EasyUO.sln
 
 | Suite | State |
 |---|---|
-| `EasyUO.Common.Tests` | String rules, sorted search, layer rules. Green. |
-| `EasyUO.Engine.Tests` | Golden fixture shape (220 versions, 81 fields). Green. The client-data parity comparison is `[Explicit]` until `CstDb` is ported (M1). |
-| `EasyUO.Parser.Tests` | Layer rules only (parser must stay headless). Green; the parser's own tests arrive with M2. |
+| `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, layer rules. Green. |
+| `EasyUO.Engine.Tests` | Golden fixture shape (220 versions, 81 fields), engine layer rule. Green. The client-data parity comparison is `[Explicit]` until `CstDb` is ported (M1). |
+| `EasyUO.Parser.Tests` | `EuoConversion` ported with its Pascal suite (26 cases) plus the parser's headless rule. Green. |
 | `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
 | `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
 
-Last full run: 35 passed, 0 failed, 1 skipped by design (`CstDbParityTests`, `[Explicit]`).
+Last full run: 101 passed, 0 failed, 1 skipped by design (`CstDbParityTests`, `[Explicit]`).
 
 ---
 
