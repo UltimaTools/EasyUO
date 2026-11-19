@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EasyUO.Common</RootNamespace>
+  </PropertyGroup>
+
+  <!--
+    Port of the Pascal `common/` package (uocommon.lpk):
+      access.pas         -> Interop/ProcessMemory.cs, Interop/PeImage.cs, Memory/BytePattern.cs
+      EuoLock.pas        -> Threading/RecursiveCriticalSection.cs
+      EuoSortedList.pas  -> Collections/SortedSearch.cs
+      uotypes.pas        -> EuoTypes.cs
+    No dependency on any other EasyUO project.
+  -->
+
+</Project>

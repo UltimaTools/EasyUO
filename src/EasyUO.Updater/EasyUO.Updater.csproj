@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>EUOUpdtr</AssemblyName>
+    <RootNamespace>EasyUO.Updater</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\EasyUO.Engine\EasyUO.Engine.csproj" />
+  </ItemGroup>
+
+  <!--
+    Port of tools/EUOUpdater. The Pascal tool carries its own forked copy of
+    uoselector.pas only so it can build standalone; that fork is dropped here in
+    favour of EasyUO.Engine's ClientSelector.
+  -->
+
+</Project>

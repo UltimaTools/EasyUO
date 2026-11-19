@@ -1,0 +1,37 @@
+<Project>
+
+  <!--
+    Solution-wide defaults.
+
+    The Pascal original targets x86_64-win64 only and drives a 32-bit UO client
+    from a 64-bit host; this rewrite keeps that. Do not add another platform.
+
+    Nullable and implicit usings are off on purpose: the code is a translation of
+    Pascal that names everything explicitly, and the Pascal `uses` lists are part
+    of its documentation. New UI-only code may opt in per file.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Deterministic>true</Deterministic>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <Product>EasyUO</Product>
+    <Company>the EasyUO Reforged contributors</Company>
+    <Copyright>Copyright (c) 2000-2015 Cheffe; Copyright (c) 2026 the EasyUO Reforged contributors</Copyright>
+    <Version>0.0.0</Version>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+</Project>

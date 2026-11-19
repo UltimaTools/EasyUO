@@ -1,0 +1,181 @@
+# Porting notes
+
+This repository is a C# rewrite of [EasyUO Reforged](../EasyUOReforged), which is itself a
+Lazarus/Free Pascal port of Cheffe's original Delphi 7 EasyUO. The Pascal repository is the
+**specification**: its code is the behaviour, its tests are the acceptance criteria, and its
+comments carry the reasoning. Nothing here is a redesign.
+
+`docs/architecture.md` describes the layers and why they are shaped that way; it was written
+for the Pascal build and still applies. This file covers what is different about the C# build,
+what is deliberately *not* different, and the running log of every intentional deviation.
+
+---
+
+## 1. The behaviour contract
+
+- Existing `.euo` scripts must run unchanged. That includes the quirks: the ones the Pascal
+  headers document at length (command-name aliases, tick-based `Wait` at 50 ms, `#Journal`'s
+  byte handling, MENU 1.5 vs 1.6 differences, `Str` edge cases, `CstDb.Update`'s
+  "unrecognised version leaves the previous values in place" rule) are part of the spec.
+- A failing ported test means the port is wrong, not the test. The only exception is a test
+  annotated with a `// DEVIATION:` comment and listed in §6 below.
+- Ship binaries keep their names: `EasyUO.exe`, `EUOMenuDesigner.exe`, `EUOUpdtr.exe`,
+  `uo.dll`.
+
+---
+
+## 2. Project map
+
+| Project | Pascal source | Notes |
+|---|---|---|
+| `EasyUO.Common` | `common/` | Bottom layer: process memory, PE parsing, locks, string rules. References no other EasyUO project. |
+| `EasyUO.Engine` | `uo/` (except the stack API) | Client attach, client data table, variables, commands, events, tiles, pathfinding. No UI. |
+| `EasyUO.Parser` | `parser/` | Headless by design: no WinForms reference (see §4). |
+| `EasyUO.Menu` | `parser/EuoMenu*.pas` | WinForms MENU 1.5 + 1.6, behind `IMenuEngine`. |
+| `EasyUO.App` | `easyuo/` | `EasyUO.exe`: main window, editor, find, variable tree. |
+| `EasyUO.MenuDesigner` | `tools/EUOMenuDesigner/` | `EUOMenuDesigner.exe`. |
+| `EasyUO.Updater` | `tools/EUOUpdater/` | `EUOUpdtr.exe`. |
+| `EasyUO.UoDll` | `uo.lpr`, `uodef`, `uowrap`, `stack`, `tables` | `uo.dll`: the C ABI external scripts call. |
+
+Assembly names deliberately mirror the Pascal packages, so every old file has one obvious home
+and a reviewer can navigate by the name they already know. Where a Pascal unit is large enough
+to be hard to review, it becomes a `partial` class split by feature family (command groups,
+menu control types) with the file names naming the family.
+
+---
+
+## 3. Strings are bytes
+
+Every string that reaches the interpreter, the engine's text results, or a script variable is a
+.NET `string` whose characters are all in `0x00..0xFF`, decoded as Latin-1 and never as UTF-8.
+
+Why: EasyUO's `Length`, `Copy`, `Pos`, `Str`, indexing and `Ord` count and address **bytes**. If
+non-ASCII text were stored as UTF-16, an accented character would be one char here and two bytes
+in the Pascal build, and every one of those operations would silently disagree.
+
+Rules (enforced by `EasyUO.Common/Text/Latin1.cs` and its tests):
+
+- `Latin1.FromBytes` / `Latin1.ToBytes` at every byte-buffer boundary; never
+  `Encoding.UTF8`/`Encoding.Default` on a byte string.
+- `Latin1.FromUtf8Text` is the only entry from a file or the editor;
+  `Latin1.ToDisplayText` is the only exit to a WinForms control.
+- Pascal's `UpperCase`/`LowerCase`/`SameText` are ASCII-only and length-preserving, so they are
+  replaced by `AsciiUpper`/`AsciiLower`/`AsciiEqualsIgnoreCase`. .NET's culture-aware casing
+  changes length (`ß` → `SS`) and touches letters the Pascal code never touched.
+- `Latin1.AssertRepresentable` is a `DEBUG`-only tripwire for a char above `U+00FF` that has
+  leaked into the scripting layer.
+
+---
+
+## 4. Two boundaries that did not exist in the Pascal build
+
+The Pascal parser depends on LCL only for MENU and `DISPLAY`. In C# that dependency would drag
+WinForms into the parser and make headless testing impossible, so:
+
+- **`IMenuEngine`** (`EasyUO.Parser`) is implemented by `EasyUO.Menu`. The interpreter calls
+  through it exactly where it called the menu unit before.
+- **`IPlatformServices`** (`EasyUO.Parser`) covers `Display`, `Execute` and `Shutdown`;
+  `EasyUO.App` implements it, tests substitute a stub.
+
+Both calls are **synchronous from the script's point of view**, as in the Pascal build: the
+interpreter releases the variable lock before blocking, the implementation marshals to the UI
+thread and waits. The "never marshal while holding the variable lock" rule is preserved — it is
+the existing deadlock guard, not a new convention.
+
+---
+
+## 5. Other in-flight decisions
+
+- **Target addresses are `uint`.** The Pascal `TTargetAddr = type Cardinal` exists because the
+  UO client is always 32-bit while the host is 64-bit. The same rule holds: keep addresses as
+  `uint`, convert to `nint` only at the Win32 call.
+- **`uo.dll` handles are ids, not pointers.** The Pascal build hands out pointers into its own
+  tables. A managed build cannot promise pointer stability across a GC, so handles become
+  monotonic dictionary keys. Externally these are opaque integers either way, which is all the
+  ABI promises.
+- **MENU images are 24 bpp `Bitmap`s.** The Pascal canvas primitives (`LineTo`, `Ellipse`,
+  `FloodFill`, symbol-font remap, VCL colour encoding) are ported as they are, because the
+  recorded golden pixels come from GDI and GDI+ draws differently.
+- **Text metrics use `TextRenderer`** (`DrawTextW`), matching LCL's GDI path rather than GDI+'s
+  `MeasureString`.
+- **Data tables are generated, not retyped.** `uoclidata` milestones and the wearable table are
+  emitted from the Pascal source by a dev-only script and checked in; the golden fixture is the
+  gate that proves the generation is faithful.
+
+---
+
+## 6. Deviation log
+
+Every entry is an intentional difference from the Pascal build. Anything not listed here is
+supposed to be identical.
+
+| # | Deviation | Reason | Observable? |
+|---|---|---|---|
+| 1 | MENU lives in `EasyUO.Menu` behind `IMenuEngine`; `DISPLAY`/`EXECUTE`/`SHUTDOWN` behind `IPlatformServices`. | Keeps `EasyUO.Parser` free of WinForms so the parser is testable headlessly. | No: same call sequence, same synchronous behaviour. |
+| 2 | The updater references `EasyUO.Engine` instead of forking `uoselector`. | One implementation of client detection and offset scanning. | No for the user; the tool's output is the same. |
+| 3 | `uo.dll` handles are dictionary ids rather than host pointers. | A GC may move objects; the ABI only promises an opaque handle. | Only if a caller inspects handle values, which the API never documented. |
+| 4 | Non-Latin-1 characters in journal/system text are lost at the same place as before, then displayed as `U+FFFD`. | Inherited: `#Journal` is built from the low byte of each UTF-16 char (`uocommands.pas`), so `é` is already a bare `0xE9` before display, and a bare `0xE9` is not valid UTF-8. The Pascal build showed a replacement glyph for the same reason. | Same as the Pascal build; fixing it would change script-visible `#Journal` text. |
+---
+
+## 7. Inherited limitations (not deviations)
+
+These are properties of the Pascal build that this port reproduces on purpose. They are listed
+so nobody "fixes" them by accident.
+
+- **Non-Latin-1 characters in journal and system text are lossy.** `#Journal` is built by
+  taking the low byte of each UTF-16 character (`uocommands.pas`), so `é` (U+00E9) becomes the
+  single byte `0xE9` and anything above U+00FF is truncated. A lone `0xE9` is not valid UTF-8,
+  so it displays as `U+FFFD` — which is exactly what the Pascal build showed when LCL decoded
+  the same bytes. Changing this would change script-visible `#Journal` content.
+- **Script source is UTF-8 on disk and its bytes are the script's own text.** The Pascal build
+  loaded the file into a byte string, so `Length` of a non-ASCII source line counts UTF-8
+  bytes; `Latin1.FromUtf8Text` reproduces that.
+- **Symbol-font remapping falls back to byte-as-codepoint** for strings that are not valid
+  UTF-8 (`EuoMenuCommon.RemapForSymbolFont`). The port keeps both paths, including the
+  fallback, because menu captions are byte strings too.
+
+---
+
+## 8. Building and testing
+
+```
+dotnet build EasyUO.sln
+dotnet test  EasyUO.sln
+```
+
+- SDK: pinned in `global.json` (`10.0.404`, roll forward to the latest feature band).
+- Target framework: `net10.0-windows`, `x64` only. The app drives a 32-bit client from a
+  64-bit host and uses Win32 interop; there is no other platform to support.
+- Package versions are pinned centrally in `Directory.Packages.props`; never floating.
+- `Nullable` and implicit usings are off solution-wide, because this is a translation of Pascal
+  that names every type and every `uses` explicitly. New UI-only files may opt in.
+- Tests run from the repository, not from a deployed directory: `EasyUO.TestSupport.RepoPaths`
+  walks up from the test binary to find `EasyUO.sln`, then reads `tests/fixtures/` in place.
+- Live-client tests are `[Explicit]`: they need an attached UO client and are never part of a
+  normal `dotnet test` run.
+
+### Test status
+
+| Suite | State |
+|---|---|
+| `EasyUO.Common.Tests` | String rules, sorted search, layer rules. Green. |
+| `EasyUO.Engine.Tests` | Golden fixture shape (220 versions, 81 fields). Green. The client-data parity comparison is `[Explicit]` until `CstDb` is ported (M1). |
+| `EasyUO.Parser.Tests` | Layer rules only (parser must stay headless). Green; the parser's own tests arrive with M2. |
+| `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
+| `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
+
+Last full run: 35 passed, 0 failed, 1 skipped by design (`CstDbParityTests`, `[Explicit]`).
+
+---
+
+## 9. Staging
+
+| Stage | Content | Done when |
+|---|---|---|
+| M0 | Repository, build, string rules, fixture harness, three spikes | `dotnet build` and `dotnet test` green; a topmost window over the client, Scintilla fold levels, and a background-thread → UI `Invoke` round trip all demonstrated |
+| M1 | `common/` + engine | The 220-version golden fixture matches value for value; tile, map and pathfinding fixtures green |
+| M2 | Parser, executor, SQL, TCP comm | Ported parser tests green; `all-commands-test.euo` output matches the Pascal build |
+| M3 | MENU 1.5 + 1.6 | `menu16` golden probes replay; geometry, alpha and pixels within the recorded tolerance |
+| M4 | App shell, editor, find, variable tree | The app is a daily driver: open, edit, breakpoint, step, run |
+| M5 | `uo.dll` exports (NativeAOT) | External callers unaffected; `Version` returns 3 |
+| M6 | Designer, updater, packaging | Pascal repository can retire |

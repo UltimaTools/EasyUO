@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EasyUO.Parser</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\EasyUO.Engine\EasyUO.Engine.csproj" />
+  </ItemGroup>
+
+  <!--
+    Port of the Pascal `parser/` package (euoparser.lpk), with one deliberate
+    difference: this assembly is HEADLESS. The Pascal parser links LCL because
+    its MENU implementation creates real controls; here MENU lives in
+    EasyUO.Menu behind IMenuEngine, and DISPLAY/EXECUTE/SHUTDOWN behind
+    IPlatformServices. No WinForms reference may ever be added to this project.
+
+      EuoTokens, EuoConversion, EuoExpression, EuoScriptWords, EuoVariables,
+      EuoScriptStack, EuoCommandRegistry, EuoStdCommands, EuoComm,
+      EuoJournalSearch, EuoStrOps, EuoBlocks, EuoBreakCondition,
+      EuoCallStackFormat, EuoJumpTarget, EuoInterpreter (partial classes by
+      command family), EuoExecutor, EuoSql, EuoMenuSelect  -> this project
+      EuoMenu, EuoMenu16, EuoMenuCommon                      -> EasyUO.Menu
+  -->
+
+</Project>

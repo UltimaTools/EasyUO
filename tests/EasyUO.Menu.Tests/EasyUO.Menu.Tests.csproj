@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EasyUO.Menu.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit.Analyzers" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\..\src\EasyUO.Engine\EasyUO.Engine.csproj" />
+    <ProjectReference Include="..\..\src\EasyUO.Parser\EasyUO.Parser.csproj" />
+    <ProjectReference Include="..\..\src\EasyUO.Menu\EasyUO.Menu.csproj" />
+    <ProjectReference Include="..\EasyUO.TestSupport\EasyUO.TestSupport.csproj" />
+  </ItemGroup>
+
+</Project>

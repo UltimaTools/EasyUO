@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EasyUO.Menu</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\EasyUO.Engine\EasyUO.Engine.csproj" />
+    <ProjectReference Include="..\EasyUO.Parser\EasyUO.Parser.csproj" />
+  </ItemGroup>
+
+  <!--
+    Port of the Pascal MENU window layer, which the Pascal build keeps inside
+    the parser package:
+      EuoMenu.pas       -> Menu15.cs        (EasyUO 1.5 logic)
+      EuoMenu16.pas     -> Menu16.cs        (EasyUO 1.6 logic)
+      EuoMenuCommon.pas -> MenuForm.cs, MenuButton.cs, MenuImages.cs, VclColors.cs,
+                           SymbolFont.cs
+    Implements EasyUO.Parser's IMenuEngine. Kept apart so the interpreter can be
+    tested with no window station, and so the MENU Designer can reuse it.
+  -->
+
+</Project>

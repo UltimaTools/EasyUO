@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AssemblyName>uo</AssemblyName>
+    <RootNamespace>EasyUO.UoDll</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\EasyUO.Engine\EasyUO.Engine.csproj" />
+  </ItemGroup>
+
+  <!--
+    Port of the Pascal stack-based external API (uo.lpr, uodef.pas, uowrap.pas,
+    stack.pas, tables.pas). The app does not consume this; it exists for other
+    programs, exactly as before.
+
+    Native exports (`_UOOpen@0`, ...) require a native host:
+    PublishAot=true plus a .def file is the planned route (stage M4). A managed
+    assembly is not a native DLL, so do not expect uo.dll to load until that
+    publishing step exists.
+
+    Handles are monotonic ids into a dictionary, NOT object pointers as in the
+    Pascal ABI: the ABI promises only an opaque pointer-sized value, and a small
+    sequential id is also compatible with consumers that stored the old 32-bit
+    handle.
+  -->
+
+</Project>

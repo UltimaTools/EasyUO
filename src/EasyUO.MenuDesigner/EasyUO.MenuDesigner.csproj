@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>EUOMenuDesigner</AssemblyName>
+    <RootNamespace>EasyUO.MenuDesigner</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\EasyUO.Engine\EasyUO.Engine.csproj" />
+    <ProjectReference Include="..\EasyUO.Parser\EasyUO.Parser.csproj" />
+    <ProjectReference Include="..\EasyUO.Menu\EasyUO.Menu.csproj" />
+  </ItemGroup>
+
+  <!-- Port of tools/EUOMenuDesigner (md*.pas). Output name kept for compatibility. -->
+
+</Project>

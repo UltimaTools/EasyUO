@@ -1,0 +1,25 @@
+# Normalize text to LF in the repository; Git converts on checkout.
+* text=auto
+
+# Source and data.
+*.cs    text
+*.csproj text
+*.props text
+*.targets text
+*.sln   text
+*.md    text
+*.json  text
+*.yml   text
+*.yaml  text
+*.euo   text
+*.ps1   text eol=crlf
+
+# Binary assets and fixtures: never touch line endings.
+*.png   binary
+*.bmp   binary
+*.ico   binary
+*.mul   binary
+*.uop   binary
+*.dll   binary
+*.exe   binary
+*.gz    binary

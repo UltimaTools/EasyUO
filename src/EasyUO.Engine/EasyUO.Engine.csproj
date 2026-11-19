@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EasyUO.Engine</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+  </ItemGroup>
+
+  <!--
+    Port of the Pascal `uo/` package (uoengine.lpk), minus the stack-based
+    external API (stack/tables/uowrap/uodef), which lives in EasyUO.UoDll.
+
+      uoclidata.pas  -> ClientData/CstDb.cs + ClientData/Generated/*.g.cs
+      uoscanver.pas  -> Client/ClientVersionScanner.cs
+      uoselector.pas -> Client/ClientSelector.cs, Client/ClientPoller.cs
+      uovariables.pas-> Client/ClientVariables.cs
+      uocommands.pas -> Client/ClientCommands.cs, ItemScanner.cs, JournalReader.cs,
+                        ShopReader.cs, BuffBar.cs
+      uoevents.pas   -> Client/ClientEvents.cs, Client/CodeCaves.cs
+      tiles.pas      -> World/TileData.cs
+      uopfile.pas    -> World/UopFile.cs
+      walk*.pas      -> Pathfinding/*
+      wearables.pas  -> Generated/Wearables.g.cs
+  -->
+
+</Project>

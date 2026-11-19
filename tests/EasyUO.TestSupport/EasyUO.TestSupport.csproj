@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>EasyUO.TestSupport</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!--
+    Shared test plumbing: locating the repository's fixtures, reading the golden
+    JSON files, and comparing values the way the Pascal FPCUnit helpers did.
+    Not a test project; referenced by the *.Tests projects.
+  -->
+
+</Project>

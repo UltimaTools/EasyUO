@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>EasyUO</AssemblyName>
+    <RootNamespace>EasyUO.App</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\EasyUO.Common\EasyUO.Common.csproj" />
+    <ProjectReference Include="..\EasyUO.Engine\EasyUO.Engine.csproj" />
+    <ProjectReference Include="..\EasyUO.Parser\EasyUO.Parser.csproj" />
+    <ProjectReference Include="..\EasyUO.Menu\EasyUO.Menu.csproj" />
+  </ItemGroup>
+
+  <!--
+    Port of the Pascal `easyuo/` GUI shell. Output: EasyUO.exe (the Pascal build
+    calls it EasyUOReforged.exe; the rename is deliberate for the new product).
+  -->
+
+</Project>
