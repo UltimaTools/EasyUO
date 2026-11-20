@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Development-only tool: lifts the client data tables out of the Pascal
+    uo/uoclidata.pas and writes them as C#. It ships with nothing.
+
+      dotnet run (project tools/EasyUO.CstDbGen) then pass the path to
+      ../../EasyUOReforged/uo/uoclidata.pas
+
+    See Program.cs for why this exists rather than a hand transcription.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EasyUO.CstDbGen</RootNamespace>
+    <AssemblyName>EasyUO.CstDbGen</AssemblyName>
+  </PropertyGroup>
+
+</Project>

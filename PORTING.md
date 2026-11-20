@@ -42,6 +42,9 @@ and a reviewer can navigate by the name they already know. Where a Pascal unit i
 to be hard to review, it becomes a `partial` class split by feature family (command groups,
 menu control types) with the file names naming the family.
 
+`tools/` holds development-only programs that ship with nothing. Today that is
+`EasyUO.CstDbGen`, which regenerates the client data tables from the Pascal source (see §5).
+
 ---
 
 ## 3. Strings are bytes
@@ -131,9 +134,22 @@ the existing deadlock guard, not a new convention.
   recorded golden pixels come from GDI and GDI+ draws differently.
 - **Text metrics use `TextRenderer`** (`DrawTextW`), matching LCL's GDI path rather than GDI+'s
   `MeasureString`.
-- **Data tables are generated, not retyped.** `uoclidata` milestones and the wearable table are
-  emitted from the Pascal source by a dev-only script and checked in; the golden fixture is the
-  gate that proves the generation is faithful.
+- **Data tables are generated, not retyped.** `uoclidata`'s 141 milestone deltas, 223 known
+  versions, 126 signatures and the relocatable-build tables are emitted from the Pascal source by
+  `tools/EasyUO.CstDbGen` into `src/EasyUO.Engine/ClientData/Generated/*.g.cs`, and the output is
+  checked in. Retyping six thousand lines of hand-verified client offsets would put every value
+  through a human hand a second time, which is the one thing the port must not risk.
+
+  ```
+  dotnet run --project tools/EasyUO.CstDbGen -- ../EasyUOReforged/uo/uoclidata.pas
+  ```
+
+  The generator reads tables, not code, and refuses to run when a table's declared
+  `array[0..n]` bounds disagree with the rows it found -- so a source change shows up as a failed
+  generation instead of a quietly shorter table. Each output file records the SHA-256 of the
+  source it came from. The golden fixture remains the gate that proves the generation faithful:
+  it was extracted from the *original* Delphi 7 tables, independently of both this repository and
+  the milestone rewrite.
 
 ---
 
@@ -148,6 +164,7 @@ supposed to be identical.
 | 2 | The updater references `EasyUO.Engine` instead of forking `uoselector`. | One implementation of client detection and offset scanning. | No for the user; the tool's output is the same. |
 | 3 | `uo.dll` handles are dictionary ids rather than host pointers. | A GC may move objects; the ABI only promises an opaque handle. | Only if a caller inspects handle values, which the API never documented. |
 | 4 | Non-Latin-1 characters in journal/system text are lost at the same place as before, then displayed as `U+FFFD`. | Inherited: `#Journal` is built from the low byte of each UTF-16 char (`uocommands.pas`), so `é` is already a bare `0xE9` before display, and a bare `0xE9` is not valid UTF-8. The Pascal build showed a replacement glyph for the same reason. | Same as the Pascal build; fixing it would change script-visible `#Journal` text. |
+| 5 | `TCstDB`'s getter functions are read-only properties with the original names; the generated constant enumeration and its rows keep the original UPPER-CASE identifiers. | These names are an external identity: they are the golden fixture's keys, the row names in the generated tables, and the handle by which a value is traced between the two codebases. C# casing would make that trace a lookup table in the reader's head, and a mistyped constant is the one error this port must not make. | Source-level only; no script or user sees these names, and behaviour is unchanged. |
 ---
 
 ## 7. Inherited limitations (not deviations)
@@ -192,12 +209,14 @@ dotnet test  EasyUO.sln
 | Suite | State |
 |---|---|
 | `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, lock semantics, process memory and PE parsing, layer rules. Green. |
-| `EasyUO.Engine.Tests` | Golden fixture shape (220 versions, 81 fields), engine layer rule. Green. The client-data parity comparison is `[Explicit]` until `CstDb` is ported (M1). |
+| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape, engine layer rule. Green. |
 | `EasyUO.Parser.Tests` | `EuoConversion` ported with its Pascal suite (26 cases) plus the parser's headless rule. Green. |
 | `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
 | `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
 
-Last full run: 123 passed, 0 failed, 1 skipped by design (`CstDbParityTests`, `[Explicit]`).
+Last full run: 141 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
+runs as part of a normal test run: it is the 220-version comparison against the fixture extracted
+from the original Delphi 7 tables.
 The process-memory tests open a handle to the test process itself and claim fixed low addresses;
 where the OS refuses, they skip with an explicit reason rather than failing.
 

@@ -125,14 +125,13 @@ namespace EasyUO.Engine.Tests
     /// The real parity check: replay all 220 versions through the ported client data table
     /// and compare every one of the 81 constants with the golden value.
     ///
-    /// Explicit, because it cannot pass until stage M1 has ported uoclidata.pas and its
-    /// generated tables. It is written now so the target is fixed and the shape of the
-    /// comparison is not invented later under time pressure. The lookup is by name through
-    /// reflection on purpose: the port keeps the original getter names, so a rename shows
-    /// up here as a missing member instead of silently testing nothing.
+    /// This is the stage gate for the client data port: it is the one test that proves the
+    /// milestone/delta tables resolve to the same values the original flat table did, for every
+    /// version the original knew. The lookup is by name through reflection on purpose -- the
+    /// port keeps the original identifier names, so a rename shows up here as a missing member
+    /// instead of silently testing nothing.
     /// </summary>
     [TestFixture]
-    [Explicit("Awaiting the uoclidata.pas port (stage M1); enable once ClientData/CstDb exists.")]
     public class CstDbParityTests
     {
         private const string TypeName = "EasyUO.Engine.ClientData.CstDb, EasyUO.Engine";
@@ -148,20 +147,26 @@ namespace EasyUO.Engine.Tests
             Assert.That(update, Is.Not.Null, "CstDb.Update(string) is missing");
 
             List<string> failures = new List<string>();
+            int checks = 0;
+            int versions = 0;
+
             foreach (CstDbGoldenVersion version in CstDbGolden.Load())
             {
                 update.Invoke(table, new object[] { version.Cli });
+                versions++;
 
                 foreach (KeyValuePair<string, uint> field in version.Fields)
                 {
-                    MethodInfo getter = type.GetMethod(GetterNameFor(field.Key));
+                    checks++;
+
+                    PropertyInfo getter = type.GetProperty(GetterNameFor(field.Key));
                     if (getter == null)
                     {
-                        failures.Add(version.Cli + ": no getter " + GetterNameFor(field.Key) + " for " + field.Key);
+                        failures.Add(version.Cli + ": no property " + GetterNameFor(field.Key) + " for " + field.Key);
                         continue;
                     }
 
-                    object actual = getter.Invoke(table, null);
+                    object actual = getter.GetValue(table);
                     if (Convert.ToUInt32(actual) != field.Value)
                     {
                         failures.Add(version.Cli + " " + field.Key + ": expected " +
@@ -181,25 +186,30 @@ namespace EasyUO.Engine.Tests
             }
 
             Assert.That(failures, Is.Empty, string.Join(Environment.NewLine, failures));
+            Assert.That(versions, Is.EqualTo(CstDbGolden.VersionCount));
+            Assert.That(checks, Is.GreaterThan(15000), "the comparison must cover every field of every version");
         }
 
         /// <summary>
-        /// Maps a fixture identifier to the public getter the port must expose, following
-        /// the original's naming (CstDbTests.pas's own mapping): C_ and E_ drop their
-        /// prefix, while B_ and F_ drop only the underscore, keeping their letter.
+        /// Maps a fixture identifier to the public property the port must expose, following the
+        /// original's own getter naming (see CstDbTests.pas's mapping switch): the variables
+        /// (C_) drop their prefix entirely, while the base constants, events and features keep
+        /// their letter and drop only the underscore -- B_TARGPROC is BTARGPROC, E_REDIR is
+        /// EREDIR, F_FLAGS is FFLAGS. That makes the port's property names identical to the
+        /// Pascal getter names, which is what lets a value be traced between the two codebases.
         /// </summary>
         private static string GetterNameFor(string identifier)
         {
+            if (identifier.StartsWith("C_", StringComparison.Ordinal))
+            {
+                return identifier.Substring(2);
+            }
+
             if (identifier.StartsWith("B_", StringComparison.Ordinal) ||
+                identifier.StartsWith("E_", StringComparison.Ordinal) ||
                 identifier.StartsWith("F_", StringComparison.Ordinal))
             {
                 return identifier.Substring(0, 1) + identifier.Substring(2);
-            }
-
-            if (identifier.StartsWith("C_", StringComparison.Ordinal) ||
-                identifier.StartsWith("E_", StringComparison.Ordinal))
-            {
-                return identifier.Substring(2);
             }
 
             return identifier;
