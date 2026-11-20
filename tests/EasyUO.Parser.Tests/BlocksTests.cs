@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using EasyUO.Parser.Script;
+using EasyUO.TestSupport;
 using NUnit.Framework;
 
 namespace EasyUO.Parser.Tests
@@ -306,6 +307,53 @@ namespace EasyUO.Parser.Tests
 
             // continuation lines change nothing
             Assert.That(Trace("if %a", "+ && %b", "{", "}"), Is.EqualTo("0- 0- 0B 1-"));
+        }
+
+        /// <summary>
+        /// Format must never change anything but leading/trailing whitespace (which the interpreter
+        /// trims away on every read) nor the line count, and must be idempotent.
+        /// </summary>
+        [Test]
+        public void Real_scripts_only_change_in_whitespace()
+        {
+            foreach (string name in new[] { "all-commands-test.euo", "EUOSelfTest.euo" })
+            {
+                string path = RepoPaths.ExistingFixture("scripts", name);
+                List<string> source = new List<string>(System.IO.File.ReadAllLines(path));
+                List<string> formatted = new List<string>();
+                List<string> again = new List<string>();
+
+                Blocks.FormatLines(source, 2, formatted);
+                Assert.That(formatted.Count, Is.EqualTo(source.Count), name + " line count");
+
+                for (int i = 0; i < source.Count; i++)
+                {
+                    Assert.That(formatted[i].Trim(), Is.EqualTo(source[i].Trim()), name + " line " + (i + 1));
+                }
+
+                Blocks.FormatLines(formatted, 2, again);
+                Assert.That(again.Count, Is.EqualTo(formatted.Count), name + " idempotent line count");
+                for (int i = 0; i < formatted.Count; i++)
+                {
+                    Assert.That(again[i], Is.EqualTo(formatted[i]), name + " idempotent line " + (i + 1));
+                }
+            }
+        }
+
+        /// <summary>EUOSelfTest.euo is written in the house style the formatter implements.</summary>
+        [Test]
+        public void The_self_test_is_already_in_house_style()
+        {
+            string path = RepoPaths.ExistingFixture("scripts", "EUOSelfTest.euo");
+            List<string> source = new List<string>(System.IO.File.ReadAllLines(path));
+            List<string> formatted = new List<string>();
+
+            Blocks.FormatLines(source, 2, formatted);
+
+            for (int i = 0; i < source.Count; i++)
+            {
+                Assert.That(formatted[i], Is.EqualTo(source[i].TrimEnd()), "line " + (i + 1));
+            }
         }
     }
 }
