@@ -406,6 +406,15 @@ namespace EasyUO.Parser.Script
             registry.Register("OnHotkey", OnHotkeyProc);
             registry.Register("Sound", SoundProc);
             registry.Register("Sql", SqlProc);
+            registry.Register("GetUOTitle", GetUOTitleProc);
+            registry.Register("SetUOTitle", SetUOTitleProc);
+            registry.Register("Display", DisplayProc);
+            registry.Register("Execute", ExecuteProc);
+            registry.Register("Shutdown", ShutdownProc);
+            registry.Register("Terminate", TerminateProc);
+            registry.Register("UOXL", UOXLProc);
+            registry.Register("Break", ContinueBreakProc);
+            registry.Register("Continue", ContinueBreakProc);
         }
 
         private void PauseProc()
@@ -799,6 +808,192 @@ namespace EasyUO.Parser.Script
         private void SoundProc()
         {
             stdCommands.SoundProc(GetParStr(1));
+        }
+
+        private void GetUOTitleProc()
+        {
+            StrRes = stdCommands.GetCliTitle(UOSel.HWnd);
+        }
+
+        private void SetUOTitleProc()
+        {
+            if (parList.Count > 1)
+            {
+                stdCommands.SetCliTitle(UOSel.HWnd, GetParStr(1));
+            }
+        }
+
+        /// <summary>DISPLAY blocks on a modal box, so the interpreter lock is released while it does.</summary>
+        private void DisplayProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            int first = 1;
+            string type = "OK";
+
+            if (parList.Count > 2)
+            {
+                if (parList[1].StrU == "OK")
+                {
+                    first = 2;
+                }
+
+                if (parList[1].StrU == "OKCANCEL")
+                {
+                    first = 2;
+                }
+
+                if (parList[1].StrU == "YESNO")
+                {
+                    first = 2;
+                }
+
+                if (parList[1].StrU == "YESNOCANCEL")
+                {
+                    first = 2;
+                }
+            }
+
+            if (first == 2)
+            {
+                type = parList[1].StrU;
+            }
+
+            interpreterLock.EndWrite();
+            try
+            {
+                stdCommands.Display(UOSel.HWnd, GetParStr(first), type);
+            }
+            finally
+            {
+                interpreterLock.BeginWrite();
+            }
+        }
+
+        private void ExecuteProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            stdCommands.Execute(parList[1].Str, GetParStr(2), true);
+            stdCommands.Wait(40 * 50, 0);
+        }
+
+        private void ShutdownProc()
+        {
+            bool force = parList.Count > 1 && parList[1].StrU == "FORCE";
+            stdCommands.Shutdown(force);
+            stdCommands.Wait(40 * 50, 0);
+        }
+
+        private void TerminateProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "EUO")
+            {
+                ResInt = RES_CLOSE;
+            }
+
+            if (parList[1].StrU == "UO")
+            {
+                UOCmd.CloseClient();
+                stdCommands.Wait(20 * 50, 0);
+            }
+        }
+
+        private void UOXLProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "NEW")
+            {
+                UOCmd.OpenClient(true);
+            }
+
+            if (parList[1].StrU == "SWAP")
+            {
+                UOSel.SelectClient(UOSel.Nr % UOSel.Cnt + 1);
+            }
+        }
+
+        /// <summary>
+        /// BREAK/CONTINUE: walk forward to the end of the innermost loop. A brace closes the
+        /// innermost block, REPEAT/UNTIL form a loop pair, and a FOR/WHILE/ELSE line is recognised
+        /// by its record in the frame's info list.
+        /// </summary>
+        private void ContinueBreakProc()
+        {
+            int depth = 1;
+            int line = NextLine;
+
+            while (true)
+            {
+                if (line >= ScrList.Scr.Count)
+                {
+                    return;
+                }
+
+                string command = GetCmd(line);
+
+                if (command.Length == 1 || command.Length == 5 || command.Length == 6)
+                {
+                    if (command == "}")
+                    {
+                        depth--;
+                    }
+                    else if (command == "{")
+                    {
+                        depth++;
+                    }
+                    else if (command == "UNTIL")
+                    {
+                        depth--;
+                    }
+                    else if (command == "REPEAT")
+                    {
+                        depth++;
+                    }
+                }
+
+                if (depth < 1)
+                {
+                    depth++;
+
+                    if (command == "UNTIL")
+                    {
+                        break;
+                    }
+
+                    SortedSearch.FindSortedPos(
+                        ScrList.Info.Keys, IntToStr(line) + " ", out int at);
+
+                    if (at < ScrList.Info.Count && ScrList.Info.ObjectAt(at) == (uint)line)
+                    {
+                        break;
+                    }
+                }
+
+                line++;
+            }
+
+            if (parList[0].StrU == "BREAK")
+            {
+                line++;
+            }
+
+            NextLine = line;
         }
 
         /// <summary>

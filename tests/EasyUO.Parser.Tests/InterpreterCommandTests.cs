@@ -200,5 +200,42 @@ namespace EasyUO.Parser.Tests
 
             Assert.That(interpreter.GetVar("%after"), Is.EqualTo("N/A"));
         }
+
+        [Test]
+        public void Terminate_euo_closes_the_run()
+        {
+            PlayScript("SET %x before\r\nTERMINATE EUO\r\nSET %x after");
+
+            Assert.That(interpreter.ResInt, Is.EqualTo(Interpreter.RES_CLOSE));
+            Assert.That(interpreter.GetVar("%x"), Is.EqualTo("before"));
+        }
+
+        [Test]
+        public void Break_leaves_the_innermost_loop()
+        {
+            PlayScript(
+                "SET %i 0\r\n"
+                + "WHILE #true\r\n"
+                + "{\r\n"
+                + "  SET %i %i +\r\n"
+                + "  IF %i = 2\r\n"
+                + "  {\r\n"
+                + "    BREAK\r\n"
+                + "  }\r\n"
+                + "}\r\n"
+                + "SET %done yes\r\n"
+                + "HALT");
+
+            Assert.That(interpreter.GetVar("%i"), Is.EqualTo("2"));
+            Assert.That(interpreter.GetVar("%done"), Is.EqualTo("yes"));
+        }
+
+        [Test]
+        public void Getuotitle_with_no_client_is_empty()
+        {
+            PlayScript("GETUOTITLE\r\nSET %title #StrRes\r\nHALT");
+
+            Assert.That(interpreter.GetVar("%title"), Is.EqualTo(""));
+        }
     }
 }
