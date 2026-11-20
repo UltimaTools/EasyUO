@@ -17,9 +17,8 @@ suite and golden fixtures are the acceptance criteria, and its comments carry th
 reasoning. The goal is parity, not modernisation — existing `.euo` scripts must run
 unchanged, including the quirks that the original documented and relied on.
 
-**Status: pre-alpha.** The engine and the interpreter's state, line engine, variables,
-control flow and most command families are ported and covered by tests. The remaining
-interpreter commands (`SEND`, `EVENT`/`EXEVENT`, `PATH`), the MENU windows, executor,
+**Status: pre-alpha.** The engine, the interpreter and its executor are ported and covered by
+tests. `PATH` is the last interpreter command family still missing, and the MENU windows,
 application shell, `uo.dll`, designer and updater are still to come. There are no binary
 releases yet. See [`PORTING.md`](PORTING.md) for the milestone plan and the deviation log.
 

@@ -107,6 +107,10 @@ namespace EasyUO.Common.Interop
         [DllImport("user32.dll", SetLastError = true)]
         public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
+        /// <summary>The current OS thread id, for matching a window to the thread that owns it.</summary>
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
+
         [DllImport("user32.dll", EntryPoint = "GetClassNameA", CharSet = CharSet.Ansi, SetLastError = true)]
         public static extern int GetClassName(IntPtr window, StringBuilder className, int maxCount);
 
