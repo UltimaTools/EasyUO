@@ -1,21 +1,25 @@
-EasyUO Reforged (C# port)
-=========================
+EasyUO Reforged (C#)
+====================
 
-This project is a derivative work: a C# rewrite of EasyUO, written by Cheffe.
+This repository is a derivative work: a C# rewrite of EasyUO, written by Cheffe.
 The reference implementation is the Pascal (Delphi 7, then Lazarus/Free Pascal)
-port in the EasyUO Reforged repository; this repository is a behavioural port
-of that code to .NET, not a reimplementation from the original binaries.
+port in the EasyUO Reforged repository
+(https://github.com/UltimaTools/EasyUOReforged); this repository is a behavioural
+port of that code to .NET, not a reimplementation from the original binaries.
 
   Original EasyUO:           Copyright (c) 2000-2015 by Cheffe
   EasyUO Reforged (Pascal):  Copyright (c) 2026 the EasyUO Reforged contributors
-  EasyUO Reforged (C#):      Copyright (c) 2026 the EasyUO Reforged contributors
+  EasyUO Reforged (C#):      Copyright (c) 2026 credzba
 
-All three are licensed under the BSD 2-Clause License. The full license text is
-in the LICENSE file. Cheffe's original copyright notice is retained there, as
-required by clause 1 of that license.
+The C# port as a whole is distributed under the terms in the LICENSE file.
+Because it is built on BSD 2-Clause licensed work, the original copyright
+notices and the BSD 2-Clause text are retained below, as that licence requires.
+They continue to apply to the portions derived from Cheffe's EasyUO and from
+the Pascal port.
 
-The original EasyUO was distributed under the "Simplified BSD License" text
-that also carried the FreeBSD Project's optional views-and-conclusions clause:
+Cheffe's original EasyUO was distributed under the "Simplified BSD License"
+text that also carried the FreeBSD Project's optional views-and-conclusions
+clause:
 
   The views and conclusions contained in the software and documentation are
   those of the authors and should not be interpreted as representing official
@@ -23,8 +27,8 @@ that also carried the FreeBSD Project's optional views-and-conclusions clause:
 
 That clause referred specifically to the FreeBSD Project and has no bearing on
 EasyUO; EasyUO Reforged is released under the equivalent standard BSD 2-Clause
-License (see LICENSE). It is reproduced here only to preserve the wording of
-the license the original was shipped under.
+License reproduced below. It is reproduced here only to preserve the wording
+of the license the original was shipped under.
 
 EasyUO Reforged is an independent, community-driven project. It is not
 affiliated with, endorsed by, or an official continuation of the original
@@ -33,6 +37,33 @@ EasyUO project.
 This port is based on the last publicly released EasyUO source
 (http://www.easyuo.com/cheffe/EasyUO_Source.zip), which its author has stated
 is deprecated, and on the EasyUO Reforged Pascal port of that source.
+
+BSD 2-Clause License
+--------------------
+
+Copyright (c) 2000-2015, Cheffe
+Copyright (c) 2026, the EasyUO Reforged contributors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ClassicUO
 ---------
@@ -74,7 +105,8 @@ tests/fixtures/ is copied unchanged from the Pascal repository. It contains data
 extracted from the original Delphi 7 source (uoclidata_golden.json), recordings
 made from the original EasyUO 1.6 MENU implementation (menu16/), and small
 Ultima Online data files (mul/, uop/, walk/) used by the map and pathfinding
-tests. Same licence as the code above.
+tests. Those files are redistributed under the BSD 2-Clause License reproduced
+above.
 
 Acknowledgements
 ----------------

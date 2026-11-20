@@ -5,24 +5,37 @@ artifacts/
 publish/
 TestResults/
 *.received.*
+*.binlog
+*.tlog
 
 # IDE
 .vs/
 .vscode/
+.idea/
 *.user
 *.suo
 *.DotSettings.user
 *.sln.docstates
+*.userprefs
 
 # NuGet
 *.nupkg
 *.snupkg
 packages/
+.nuget/
 
-# Test/coverage
+# Test and coverage output
 coverage*.xml
 coverage*.json
+*.trx
+*.coverage
+BenchmarkDotNet.Artifacts/
 
 # OS
 Thumbs.db
 desktop.ini
+.DS_Store
+
+# Logs and crash dumps
+*.log
+*.dmp

@@ -67,7 +67,7 @@ the character is whenever layer 2 or 3 changes ahead of it.
 ### Step rules (`uo/walkrules.pas`)
 
 - The rules for "can I step from here to there, and at what height do I land" are ported from ClassicUO's
-  `Pathfinder.cs`. ClassicUO is BSD-2-Clause, the same licence as EasyUO Reforged.
+  `Pathfinder.cs`. ClassicUO is BSD-2-Clause; its notice is retained in `NOTICE`.
 - The rules cover:
   - surfaces, bridges and stairs, and the climb limit;
   - head room (a character is 16 high);

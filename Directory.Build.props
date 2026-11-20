@@ -23,7 +23,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <Product>EasyUO</Product>
     <Company>the EasyUO Reforged contributors</Company>
-    <Copyright>Copyright (c) 2000-2015 Cheffe; Copyright (c) 2026 the EasyUO Reforged contributors</Copyright>
+    <Copyright>Copyright (c) 2000-2015 Cheffe; Copyright (c) 2026 credzba</Copyright>
     <Version>0.0.0</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
