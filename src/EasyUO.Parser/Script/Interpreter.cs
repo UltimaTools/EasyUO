@@ -398,6 +398,14 @@ namespace EasyUO.Parser.Script
             registry.Register("Exit", ExitProc);
             registry.Register("NameSpace", NameSpaceProc);
             registry.Register("DeleteVar", DeleteVarProc);
+            registry.Register("Str", StrProc);
+            registry.Register("Wait", WaitProc);
+            registry.Register("WaitFor", WaitForProc);
+            registry.Register("Sleep", SleepProc);
+            registry.Register("LinesPerCycle", LinesPerCycleProc);
+            registry.Register("OnHotkey", OnHotkeyProc);
+            registry.Register("Sound", SoundProc);
+            registry.Register("Sql", SqlProc);
         }
 
         private void PauseProc()
@@ -456,6 +464,566 @@ namespace EasyUO.Parser.Script
             }
 
             SetVar(parList[1].StrU, value);
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Text, waits and the other client-independent commands.
+        ////////////////////////////////////////////////////////////////////////////////
+
+        /// <summary>
+        /// STR. Every operation is an independent if in the original; the count gates are what
+        /// keep a missing parameter from reading the shared empty token. Positions are 1-based,
+        /// matching Pascal's Pos/Copy/Delete over byte strings.
+        /// </summary>
+        private void StrProc()
+        {
+            StrRes = "N/A";
+            if (parList.Count < 3)
+            {
+                return;
+            }
+
+            string operation = parList[1].StrU;
+            string text = parList[2].Str;
+
+            if (operation == "LEN")
+            {
+                StrRes = IntToStr(text.Length);
+            }
+
+            if (operation == "LOWER")
+            {
+                StrRes = Latin1.AsciiLower(text);
+            }
+
+            if (operation == "UPPER")
+            {
+                StrRes = Latin1.AsciiUpper(text);
+            }
+
+            if (operation == "TRIM")
+            {
+                string chars = parList.Count > 3 ? parList[3].Str : StrOps.DefaultTrim;
+                StrRes = StrOps.TrimChars(text, chars);
+            }
+
+            if (operation == "CONCAT")
+            {
+                StrRes = string.Empty;
+                for (int i = 2; i < parList.Count; i++)
+                {
+                    StrRes += parList[i].Str;
+                }
+            }
+
+            if (parList.Count < 4)
+            {
+                return;
+            }
+
+            string search = parList[3].StrU;
+
+            if (operation == "POS")
+            {
+                StrRes = IntToStr(ByteString.Pos(search, parList[2].StrU));
+            }
+
+            if (operation == "LEFT" && parList[3].CardValid)
+            {
+                StrRes = ByteString.Copy(text, 1, CountToInt(parList[3].Int));
+            }
+
+            if (operation == "RIGHT" && parList[3].CardValid)
+            {
+                StrRes = ByteString.Copy(
+                    text, text.Length - CountToInt(parList[3].Int) + 1, int.MaxValue);
+            }
+
+            if (operation == "COUNT")
+            {
+                StrRes = IntToStr(CountMatches(parList[2].StrU, search));
+            }
+
+            if (operation == "REPLACE")
+            {
+                string replacement = parList.Count > 4 ? parList[4].Str : string.Empty;
+                StrRes = StrOps.ReplaceAll(text, parList[3].Str, replacement);
+            }
+
+            if (operation == "JOIN")
+            {
+                StrRes = parList[3].Str;
+                for (int i = 4; i < parList.Count; i++)
+                {
+                    StrRes += parList[2].Str + parList[i].Str;
+                }
+            }
+
+            if (parList.Count < 5)
+            {
+                return;
+            }
+
+            if (operation == "PART" && parList[4].CardValid)
+            {
+                StrRes = StrOps.Field(text, parList[3].Str, parList[4].Int);
+            }
+
+            if (operation == "MID" && parList[3].CardValid && parList[4].CardValid)
+            {
+                StrRes = ByteString.Copy(
+                    text, CountToInt(parList[3].Int), CountToInt(parList[4].Int));
+            }
+
+            if (operation == "INS" && parList[4].CardValid)
+            {
+                StrRes = ByteString.Insert(
+                    parList[3].Str, text, CountToInt(parList[4].Int));
+            }
+
+            if (operation == "DEL" && parList[3].CardValid && parList[4].CardValid)
+            {
+                StrRes = ByteString.Delete(
+                    text, CountToInt(parList[3].Int), CountToInt(parList[4].Int));
+            }
+
+            if (operation == "POS" && parList[4].CardValid && parList[4].Int < 1000)
+            {
+                int offset = 0;
+                string remaining = parList[2].StrU;
+
+                for (long i = 1; i <= parList[4].Int; i++)
+                {
+                    int at = ByteString.Pos(search, remaining) - 1;
+                    if (at < 0)
+                    {
+                        offset = 0;
+                    }
+
+                    remaining = ByteString.Delete(remaining, 1, at + search.Length);
+                    StrRes = IntToStr(offset + at + 1);
+                    offset = offset + at + search.Length;
+                }
+            }
+        }
+
+        /// <summary>
+        /// STR COUNT's non-overlapping scan. The original deletes up to and including each match,
+        /// which is the same count as advancing past it; an empty search answers zero rather than
+        /// the original's endless loop.
+        /// </summary>
+        private static int CountMatches(string text, string search)
+        {
+            if (search.Length == 0)
+            {
+                return 0;
+            }
+
+            int count = 0;
+            int from = 0;
+
+            while (true)
+            {
+                int at = text.IndexOf(search, from, StringComparison.Ordinal);
+                if (at < 0)
+                {
+                    break;
+                }
+
+                count++;
+                from = at + search.Length;
+            }
+
+            return count;
+        }
+
+        /// <summary>A Cardinal-ish count as an int, clamped so a huge value copies to the end.</summary>
+        private static int CountToInt(long value)
+        {
+            return value > int.MaxValue ? int.MaxValue : (int)value;
+        }
+
+        /// <summary>
+        /// The original's "S_ suffix means seconds, else ticks" spelling. A stray suffix after the
+        /// S degrades to zero, as the verbatim Pos/Delete/SToCDef sequence did.
+        /// </summary>
+        private static uint ParseTicksOrSeconds(Par value, uint defaultTicks)
+        {
+            if (value.CardValid)
+            {
+                return unchecked((uint)value.Int);
+            }
+
+            uint result = defaultTicks;
+            int at = ByteString.Pos("S_", value.StrU + "_");
+
+            if (at > 0)
+            {
+                result = unchecked(EuoConversion.SToCDef(ByteString.Delete(value.Str, at, 1), 0) * 20);
+            }
+
+            return result;
+        }
+
+        private void WaitProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            uint duration = ParseTicksOrSeconds(parList[1], 0);
+            uint random = 0;
+
+            if (parList.Count >= 3)
+            {
+                random = ParseTicksOrSeconds(parList[2], 0);
+            }
+
+            stdCommands.Wait(unchecked(duration * 50), unchecked(random * 50));
+        }
+
+        /// <summary>WAITFOR {condition} [timeout]: poll IF's condition without consuming its line.</summary>
+        private void WaitForProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            Eval(1);
+
+            uint ticks = 40;
+            if (parList.Count > 2)
+            {
+                ticks = ParseTicksOrSeconds(parList[2], 40);
+            }
+
+            long start = Environment.TickCount64;
+            long paused = 0;
+
+            while (true)
+            {
+                if (parList[1].Int == -1)
+                {
+                    waitRes = "-1";
+                    return;
+                }
+
+                if (Environment.TickCount64 - start - paused >= (long)ticks * 50)
+                {
+                    waitRes = "0";
+                    return;
+                }
+
+                long before = Environment.TickCount64;
+                if (!Delay(50))
+                {
+                    return;
+                }
+
+                long elapsed = Environment.TickCount64 - before;
+                if (elapsed > 50 + 250)
+                {
+                    paused += elapsed - 50;
+                }
+
+                int line = NextLine;
+                NextLine = CurLine;
+                ParseLine(parList);
+                NextLine = line;
+                Eval(1);
+            }
+        }
+
+        /// <summary>SLEEP is milliseconds, not ticks -- the one wait that is.</summary>
+        private void SleepProc()
+        {
+            if (parList.Count > 1 && parList[1].CardValid)
+            {
+                stdCommands.Wait(unchecked((uint)parList[1].Int), 0);
+            }
+        }
+
+        private void LinesPerCycleProc()
+        {
+            if (parList.Count > 1)
+            {
+                SetVar("#LPC", parList[1].StrU);
+            }
+        }
+
+        private void OnHotkeyProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            bool ctrl = false;
+            bool alt = false;
+            bool shift = false;
+
+            for (int i = 2; i < parList.Count; i++)
+            {
+                if (parList[i].StrU == "CTRL")
+                {
+                    ctrl = true;
+                }
+
+                if (parList[i].StrU == "ALT")
+                {
+                    alt = true;
+                }
+
+                if (parList[i].StrU == "SHIFT")
+                {
+                    shift = true;
+                }
+            }
+
+            if (stdCommands.OnHotkey(parList[1].StrU, ctrl, alt, shift))
+            {
+                return;
+            }
+
+            int skip = (int)ScanForBlock();
+            if (skip < 2 && parList.Count > 2 && parList[parList.Count - 1].IntValid)
+            {
+                skip = (int)parList[parList.Count - 1].Int;
+            }
+
+            NextLine += skip;
+        }
+
+        private void SoundProc()
+        {
+            stdCommands.SoundProc(GetParStr(1));
+        }
+
+        /// <summary>
+        /// SQL OPEN|CLOSE|EXEC|QUERY|ROW|SAVE|LOAD|DELETE. The engine is EuoSql; this method only
+        /// parses the line and moves values in and out of script variables.
+        ///
+        /// EXEC and QUERY take the statement verbatim from the raw source line -- no variable
+        /// substitution, comma/dot gluing or space collapsing -- because the variables in it are
+        /// bound by the engine. SAVE/LOAD/DELETE take their variable names from the raw words for
+        /// the same reason. The lock is released while SQLite works so the UI never waits on a
+        /// query or a lock wait; GetVar/SetVar take it again by themselves.
+        /// </summary>
+        private void SqlProc()
+        {
+            string sub = parList.Count > 1 ? parList[1].StrU : string.Empty;
+
+            if (sub == "ROW")
+            {
+                if (parList[2].IntValid
+                    && parList[2].Int >= 1
+                    && parList[2].Int <= sql.RowCount)
+                {
+                    SqlLoadRow((int)parList[2].Int - 1);
+                    sqlRes = "OK";
+                }
+                else
+                {
+                    sqlRes = "row " + GetParStr(2) + " out of range (1.."
+                        + IntToStr(sql.RowCount) + ")";
+                }
+
+                return;
+            }
+
+            string argument = string.Empty;
+            string error = string.Empty;
+            bool ok = false;
+            int count = 0;
+            List<string> names = new List<string>();
+            List<string> values = new List<string>();
+
+            if (sub == "EXEC" || sub == "QUERY")
+            {
+                argument = SqlStatementText(RawLineText());
+            }
+            else if (sub == "OPEN")
+            {
+                argument = GetParStr(2);
+
+                if (argument.Length > 0 && Latin1.AsciiLower(argument) != ":memory:")
+                {
+                    if (!IsAbsolutePath(argument) && !IsDrivePath(argument))
+                    {
+                        argument = GetVar("#curpath") + argument;
+                    }
+                }
+            }
+            else if (sub == "SAVE" || sub == "LOAD" || sub == "DELETE")
+            {
+                Parameterize(RawLineText(), names);
+
+                for (int i = 1; i <= 2; i++)
+                {
+                    if (names.Count > 0)
+                    {
+                        names.RemoveAt(0);
+                    }
+                }
+
+                if (names.Count == 0)
+                {
+                    error = "no variables given";
+                }
+
+                for (int i = 0; i < names.Count; i++)
+                {
+                    if (!ScriptWords.IsVar(names[i])
+                        || (names[i][0] != '%' && names[i][0] != '!'))
+                    {
+                        error = "not a % or ! variable: " + names[i];
+                        break;
+                    }
+                }
+            }
+            else if (sub != "CLOSE")
+            {
+                error = "unknown SQL command: " + GetParStr(1);
+            }
+
+            if (error.Length == 0)
+            {
+                interpreterLock.EndWrite();
+                try
+                {
+                    try
+                    {
+                        if (sub == "OPEN")
+                        {
+                            ok = sql.Open(argument);
+                        }
+                        else if (sub == "CLOSE")
+                        {
+                            sql.Close();
+                            ok = true;
+                        }
+                        else if (sub == "EXEC")
+                        {
+                            ok = sql.Run(argument, false, SqlGetVar);
+                        }
+                        else if (sub == "QUERY")
+                        {
+                            ok = sql.Run(argument, true, SqlGetVar);
+                        }
+                        else if (sub == "SAVE")
+                        {
+                            ok = sql.KvSave(names, SqlGetVar, out count);
+                        }
+                        else if (sub == "LOAD")
+                        {
+                            ok = sql.KvLoad(names, values, out count);
+                        }
+                        else if (sub == "DELETE")
+                        {
+                            ok = sql.KvDelete(names, out count);
+                        }
+
+                        if (!ok)
+                        {
+                            error = sql.LastError;
+                        }
+                    }
+                    catch (Exception exception)
+                    {
+                        ok = false;
+                        error = exception.Message;
+                    }
+                }
+                finally
+                {
+                    interpreterLock.BeginWrite();
+                }
+            }
+
+            sqlRes = ok ? "OK" : error;
+
+            if (sub == "OPEN" || sub == "CLOSE" || sub == "QUERY")
+            {
+                sqlCnt = sql.RowCount;
+            }
+
+            if (sub == "EXEC" || sub == "QUERY")
+            {
+                sqlChanges = 0;
+
+                if (ok)
+                {
+                    sqlChanges = sql.Changes;
+                    sqlLastID = sql.LastID;
+                }
+            }
+
+            if (sub == "SAVE" || sub == "LOAD" || sub == "DELETE")
+            {
+                sqlChanges = count;
+            }
+
+            if (sub == "QUERY" && sqlCnt > 0)
+            {
+                SqlLoadRow(0);
+            }
+
+            if (sub == "LOAD")
+            {
+                for (int i = 0; i < values.Count; i++)
+                {
+                    int at = values[i].IndexOf('=');
+                    if (at >= 0)
+                    {
+                        SetVar(values[i].Substring(0, at), values[i].Substring(at + 1));
+                    }
+                }
+            }
+        }
+
+        /// <summary>The SQL statement after the command and sub-command, verbatim.</summary>
+        private static string SqlStatementText(string line)
+        {
+            int at = 1;
+            int words = 0;
+
+            while (at <= line.Length && words < 2)
+            {
+                while (at <= line.Length && (line[at - 1] == '\t' || line[at - 1] == ' '))
+                {
+                    at++;
+                }
+
+                while (at <= line.Length && line[at - 1] != '\t' && line[at - 1] != ' ')
+                {
+                    at++;
+                }
+
+                words++;
+            }
+
+            return ByteString.Trim(ByteString.Copy(line, at, int.MaxValue));
+        }
+
+        /// <summary>The original's extra "C:/" spelling; "C:\" is already absolute.</summary>
+        private static bool IsDrivePath(string path)
+        {
+            return path.Length >= 3 && path[1] == ':' && path[2] == '/';
+        }
+
+        private void SqlLoadRow(int row)
+        {
+            for (int column = 0; column < sql.ColCount; column++)
+            {
+                SetVar("%" + sql.ColName(column), sql.Cell(row, column));
+            }
+        }
+
+        private string SqlGetVar(string name)
+        {
+            return GetVar(name);
         }
 
         ////////////////////////////////////////////////////////////////////////////////
