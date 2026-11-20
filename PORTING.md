@@ -215,12 +215,12 @@ dotnet test  EasyUO.sln
 | Suite | State |
 |---|---|
 | `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, lock semantics, process memory and PE parsing, layer rules. Green. |
-| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape. Client detection: window-class matching against real windows (including the original's 13-character comparison), the version-resource reader, the poller's discovery/forget diffing, and the selector's out-of-range answers. Engine layer rule. Green. |
+| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape. Client detection: window-class matching against real windows (including the original's 13-character comparison), the version-resource reader, the poller's discovery/forget diffing, and the selector's out-of-range answers. Client variables: every accessor's "no client" answer, the ordered ignore list and its reset spellings. Engine layer rule. Green. |
 | `EasyUO.Parser.Tests` | `EuoConversion` ported with its Pascal suite (26 cases) plus the parser's headless rule. Green. |
 | `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
 | `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
 
-Last full run: 155 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
+Last full run: 167 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
 runs as part of a normal test run: it is the 220-version comparison against the fixture extracted
 from the original Delphi 7 tables.
 The process-memory tests open a handle to the test process itself and claim fixed low addresses;

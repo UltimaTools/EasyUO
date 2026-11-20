@@ -117,6 +117,42 @@ namespace EasyUO.Common.Interop
         [DllImport("user32.dll", EntryPoint = "GetWindowTextA", SetLastError = true)]
         public static extern int GetWindowText(IntPtr window, byte[] text, int maxCount);
 
+        /// <summary>
+        /// <c>SetWindowTextA</c>. The buffer must be NUL-terminated, as the original's <c>PChar</c>
+        /// argument was.
+        /// </summary>
+        [DllImport("user32.dll", EntryPoint = "SetWindowTextA", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetWindowText(IntPtr window, byte[] text);
+
+        /// <summary>A screen point, as <c>GetCursorPos</c> fills it and <c>ScreenToClient</c> maps it.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Point
+        {
+            public int X;
+            public int Y;
+        }
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetCursorPos(out Point point);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ScreenToClient(IntPtr window, ref Point point);
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Windows: patching a running client's code
+        ////////////////////////////////////////////////////////////////////////////////
+
+        /// <summary><c>PAGE_EXECUTE_READWRITE</c>: what a code cave is written through.</summary>
+        public const uint PAGE_EXECUTE_READWRITE = 0x40;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool VirtualProtectEx(
+            IntPtr process, IntPtr address, UIntPtr size, uint newProtect, out uint oldProtect);
+
         ////////////////////////////////////////////////////////////////////////////////
         // Windows: where a client's exe is, and what version its resource block says
         ////////////////////////////////////////////////////////////////////////////////
