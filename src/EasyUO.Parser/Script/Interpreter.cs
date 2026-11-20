@@ -75,6 +75,10 @@ namespace EasyUO.Parser.Script
         }
 
         private MenuLogic menuLogic = MenuLogic.Menu15;
+        private readonly IMenuEngine menu15;
+        private readonly IMenuEngine menu16;
+        private string menuButtonFallback = string.Empty;
+        private string menuResFallback = "N/A";
         private bool menuForced;
         private bool menuChosen;
         private string menuNotice = string.Empty;
@@ -95,8 +99,15 @@ namespace EasyUO.Parser.Script
         private string waitRes = "N/A";
         private string jFound = "N/A";
 
-        public Interpreter(uint wnd)
+        public Interpreter(uint wnd) : this(wnd, null, null)
         {
+        }
+
+        public Interpreter(uint wnd, IMenuEngine menu15, IMenuEngine menu16)
+        {
+            this.menu15 = menu15;
+            this.menu16 = menu16;
+
             selector = new ClientSelector();
             variables = new ClientVariables(selector);
             interpreterLock = new EuoLock();
@@ -219,8 +230,54 @@ namespace EasyUO.Parser.Script
         private readonly PixData[] pixData = new PixData[1001];
         private uint pixCol;
 
-        public string MenuButton = string.Empty;
-        public string MenuRes = "N/A";
+        /// <summary>The chosen MENU engine's button name, or the fallback when none is supplied.</summary>
+        public string MenuButton
+        {
+            get
+            {
+                IMenuEngine engine = CurrentMenu;
+                return engine != null ? engine.MenuButton : menuButtonFallback;
+            }
+            set
+            {
+                IMenuEngine engine = CurrentMenu;
+                if (engine != null)
+                {
+                    engine.MenuButton = value;
+                }
+                else
+                {
+                    menuButtonFallback = value;
+                }
+            }
+        }
+
+        /// <summary>The chosen MENU engine's last result, or the fallback when none is supplied.</summary>
+        public string MenuRes
+        {
+            get
+            {
+                IMenuEngine engine = CurrentMenu;
+                return engine != null ? engine.MenuRes : menuResFallback;
+            }
+            set
+            {
+                IMenuEngine engine = CurrentMenu;
+                if (engine != null)
+                {
+                    engine.MenuRes = value;
+                }
+                else
+                {
+                    menuResFallback = value;
+                }
+            }
+        }
+
+        private IMenuEngine CurrentMenu
+        {
+            get { return menuLogic == MenuLogic.Menu16 ? menu16 : menu15; }
+        }
 
         public long SqlCnt
         {
@@ -456,6 +513,7 @@ namespace EasyUO.Parser.Script
             registry.Register("ExEvent", ExEventProc, true);
             registry.Register("Send", SendProc);
             registry.Register("Path", PathProc);
+            registry.Register("Menu", MenuProc);
         }
 
         private void PauseProc()
@@ -2896,14 +2954,56 @@ namespace EasyUO.Parser.Script
 
             if (newLogic != menuLogic)
             {
-                MenuButton = string.Empty;
-                MenuRes = "N/A";
+                if (menuLogic == MenuLogic.Menu15)
+                {
+                    menu15?.Stop();
+                }
+                else
+                {
+                    menu16?.Stop();
+                }
             }
 
             menuForced = forced;
             menuLogic = newLogic;
-            MenuButton = string.Empty;
-            MenuRes = "N/A";
+
+            if (newLogic == MenuLogic.Menu15)
+            {
+                menu15?.Start();
+            }
+            else
+            {
+                menu16?.Start();
+            }
+
+            menuButtonFallback = string.Empty;
+            menuResFallback = "N/A";
+        }
+
+        /// <summary>
+        /// The MENU command: 1.6 delegates the whole line to its own Run; 1.5 runs the
+        /// interpreter-side parser in Menu15. A 1.6-only word under a 1.5 logic leaves the
+        /// once-per-run notice, exactly as the Pascal did.
+        /// </summary>
+        private void MenuProc()
+        {
+            if (parList.Count < 2 || parList[1].StrU == "REFORGE")
+            {
+                return;
+            }
+
+            if (menuLogic == MenuLogic.Menu16)
+            {
+                menu16?.Run(parList);
+                return;
+            }
+
+            if (MenuSelect.IsMenu16Only(parList[1].StrU))
+            {
+                NoteMenu16Needed(parList[1].StrU);
+            }
+
+            menu15?.Run(parList);
         }
 
         /// <summary>The file a CALL line naming <paramref name="name"/> would load, or empty.</summary>

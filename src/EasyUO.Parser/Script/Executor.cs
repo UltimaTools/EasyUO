@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading;
 using EasyUO.Common.Interop;
 using EasyUO.Common.Text;
+using EasyUO.Parser.Menu;
 
 namespace EasyUO.Parser.Script
 {
@@ -44,10 +45,14 @@ namespace EasyUO.Parser.Script
         private int breakLine = -1;
         private string lastError = string.Empty;
 
-        public Executor(uint wnd)
+        public Executor(uint wnd) : this(wnd, null, null)
+        {
+        }
+
+        public Executor(uint wnd, IMenuEngine menu15, IMenuEngine menu16)
         {
             parWnd = wnd;
-            parser = new Interpreter(wnd);
+            parser = new Interpreter(wnd, menu15, menu16);
 
             thread = new Thread(Run);
             thread.IsBackground = true;
