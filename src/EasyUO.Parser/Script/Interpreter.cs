@@ -455,6 +455,7 @@ namespace EasyUO.Parser.Script
             registry.Register("Event", EventProc, true);
             registry.Register("ExEvent", ExEventProc, true);
             registry.Register("Send", SendProc);
+            registry.Register("Path", PathProc);
         }
 
         private void PauseProc()
@@ -2994,6 +2995,9 @@ namespace EasyUO.Parser.Script
             pathY = 0;
             pathZ = 0;
             pathDir = -1;
+            pathFromSet = false;
+            pathGoalSet = false;
+            pathLogFile = string.Empty;
 
             commands.PathPlanner.ResetOptions();
             commands.PathPlanner.ClearRules(true, true, true);

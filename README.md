@@ -18,9 +18,9 @@ reasoning. The goal is parity, not modernisation — existing `.euo` scripts mus
 unchanged, including the quirks that the original documented and relied on.
 
 **Status: pre-alpha.** The engine, the interpreter and its executor are ported and covered by
-tests. `PATH` is the last interpreter command family still missing, and the MENU windows,
-application shell, `uo.dll`, designer and updater are still to come. There are no binary
-releases yet. See [`PORTING.md`](PORTING.md) for the milestone plan and the deviation log.
+tests. The MENU windows are the last parser subsystem missing; the application shell, `uo.dll`,
+designer and updater are still to come. There are no binary releases yet. See
+[`PORTING.md`](PORTING.md) for the milestone plan and the deviation log.
 
 ## Requirements
 

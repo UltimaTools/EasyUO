@@ -1164,7 +1164,7 @@ namespace EasyUO.Parser.Script
         }
 
         /// <summary>Advances #JIndex from the journal scan, or resets it to the original's 1000.</summary>
-        private void UpdateJournal()
+        internal void UpdateJournal()
         {
             if (UOCmd.ScanJournal(UOCmd.JournalRef))
             {
