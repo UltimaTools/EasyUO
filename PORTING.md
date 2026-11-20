@@ -256,3 +256,26 @@ two version fingerprints and a real attach -- is exercised live.
 | M4 | App shell, editor, find, variable tree | The app is a daily driver: open, edit, breakpoint, step, run |
 | M5 | `uo.dll` exports (NativeAOT) | External callers unaffected; `Version` returns 3 |
 | M6 | Designer, updater, packaging | Pascal repository can retire |
+
+### Where the port had got to
+
+`common/`, the whole `uo/` engine and fourteen parser units are ported and green (539 tests).
+What remains is the interpreter and the units built on it.
+
+One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
+its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace
+stack, and also calls `UOCmd.IgnoreItemReset`, `MenuStart` (MENU 1.5/1.6 selection), `Sql.Close`
+(rolling back a transaction a stopped script left open), `PathReset` and `UOVar.IgnoreCont`. A
+first slice of the interpreter therefore needs the *interfaces* of the commands, MENU, SQL and
+path collaborators first -- which is why the plan's per-unit order (interpreter, then executor,
+SQL and MENU) is not the build order. The practical order is:
+
+1. the collaborators' minimal contracts the interpreter touches in `Create`/`Clear`, then the
+   interpreter's state, `Clear` and `PlayLine`;
+2. `ParseLine` and the label/GOSUB bookkeeping;
+3. the expression-driven commands, then the client commands;
+4. `EuoExecutor`, `EuoSql`, `EuoComm`, the MENU engine.
+
+The deferred Pascal fixtures line up with that: `EuoMenuSelect`'s second fixture and the
+`EuoBreakCondition` unit both need an interpreter that can run a script, and `EuoBlocks`' two
+own-script cases are already green.
