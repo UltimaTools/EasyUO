@@ -111,7 +111,7 @@ namespace EasyUO.Parser.Script
                 }
 
                 int index = speedValues[at];
-                string result;
+                string result = "N/A";
 
                 variables.VarRes = true;
 
@@ -286,9 +286,581 @@ namespace EasyUO.Parser.Script
                         break;
 
                     default:
-                        // Not ported yet. The found name is real; its client-backed read is not.
-                        variables.VarRes = false;
-                        return "N/A";
+                        // A client-backed name; the second switch below reads it when a client
+                        // is selected, and the original's N/A is what remains otherwise.
+                        break;
+                }
+
+                if (UOSel.Nr > 0)
+                {
+                    uint mountId;
+                    uint mountType;
+
+                    switch (index)
+                    {
+                        case 007:
+                            result = IntToStr(UOVar.CharPosX);
+                            break;
+
+                        case 008:
+                            result = IntToStr(UOVar.CharPosY);
+                            break;
+
+                        case 009:
+                            result = IntToStr(UOVar.CharPosZ);
+                            break;
+
+                        case 010:
+                            result = EuoConversion.CardToSys26(UOVar.CharID);
+                            break;
+
+                        case 011:
+                            result = UOVar.CharGhost ? "yes" : "no";
+                            break;
+
+                        case 012:
+                            result = UOVar.CharStatus;
+                            break;
+
+                        case 013:
+                            result = UIntToStr(UOVar.CharDir);
+                            break;
+
+                        case 014:
+                            result = UOVar.CharName;
+                            break;
+
+                        case 015:
+                            result = IntToStr(UOVar.Sex);
+                            break;
+
+                        case 016:
+                            result = IntToStr(UOVar.Str);
+                            break;
+
+                        case 017:
+                            result = IntToStr(UOVar.MaxWeight);
+                            break;
+
+                        case 018:
+                            result = IntToStr(UOVar.Dex);
+                            break;
+
+                        case 019:
+                            result = IntToStr(UOVar.Int);
+                            break;
+
+                        case 020:
+                            result = IntToStr(UOVar.Hits);
+                            break;
+
+                        case 021:
+                            result = IntToStr(UOVar.MaxHits);
+                            break;
+
+                        case 022:
+                            result = IntToStr(UOVar.Stamina);
+                            break;
+
+                        case 023:
+                            result = IntToStr(UOVar.MaxStam);
+                            break;
+
+                        case 024:
+                            result = IntToStr(UOVar.Mana);
+                            break;
+
+                        case 025:
+                            result = IntToStr(UOVar.MaxMana);
+                            break;
+
+                        case 026:
+                            result = IntToStr(UOVar.Gold);
+                            break;
+
+                        case 027:
+                            result = IntToStr(UOVar.Weight);
+                            break;
+
+                        case 028:
+                            result = IntToStr(UOVar.MaxStats);
+                            break;
+
+                        case 029:
+                            result = IntToStr(UOVar.AR);
+                            break;
+
+                        case 030:
+                            result = IntToStr(UOVar.Followers);
+                            break;
+
+                        case 031:
+                            result = IntToStr(UOVar.MaxFol);
+                            break;
+
+                        case 032:
+                            result = IntToStr(UOVar.FR);
+                            break;
+
+                        case 033:
+                            result = IntToStr(UOVar.CR);
+                            break;
+
+                        case 034:
+                            result = IntToStr(UOVar.PR);
+                            break;
+
+                        case 035:
+                            result = IntToStr(UOVar.ER);
+                            break;
+
+                        case 036:
+                            result = IntToStr(UOVar.Luck);
+                            break;
+
+                        case 037:
+                            result = IntToStr(UOVar.MaxDmg);
+                            break;
+
+                        case 038:
+                            result = IntToStr(UOVar.MinDmg);
+                            break;
+
+                        case 039:
+                            result = IntToStr(UOVar.TP);
+                            break;
+
+                        case 040:
+                            result = UOVar.Shard;
+                            break;
+
+                        case 041:
+                            UOCmd.GetCont(0);
+                            result = UIntToStr(UOVar.ContSizeX) + "_" + UIntToStr(UOVar.ContSizeY);
+                            break;
+
+                        case 042:
+                            UOCmd.GetCont(0);
+                            result = EuoConversion.CardToSys26(UOVar.ContKind);
+                            break;
+
+                        case 043:
+                            UOCmd.GetCont(0);
+                            result = EuoConversion.CardToSys26(UOVar.ContID);
+                            break;
+
+                        case 044:
+                            UOCmd.GetCont(0);
+                            result = EuoConversion.CardToSys26(UOVar.ContType);
+                            break;
+
+                        case 045:
+                            UOCmd.GetCont(0);
+                            result = UScore(UOVar.ContName);
+                            break;
+
+                        case 046:
+                            result = UOVar.CliLang;
+                            break;
+
+                        case 047:
+                            result = UOVar.CliVer;
+                            break;
+
+                        case 048:
+                            result = UOVar.CliLogged ? "1" : "0";
+                            break;
+
+                        case 049:
+                            result = UIntToStr(UOVar.CursKind);
+                            break;
+
+                        case 050:
+                            result = UIntToStr(UOVar.EnemyHits);
+                            break;
+
+                        case 051:
+                            result = EuoConversion.CardToSys26(UOVar.EnemyID);
+                            if (result == "YC")
+                            {
+                                result = "N/A";
+                            }
+
+                            break;
+
+                        case 052:
+                            result = EuoConversion.CardToSys26(UOVar.LObjectType);
+                            break;
+
+                        case 053:
+                            result = EuoConversion.CardToSys26(UOVar.LLiftedID);
+                            break;
+
+                        case 054:
+                            result = EuoConversion.CardToSys26(UOVar.LLiftedType);
+                            break;
+
+                        case 055:
+                            result = UIntToStr(UOVar.LLiftedKind);
+                            break;
+
+                        case 056:
+                            result = UScore(UOVar.SysMsg);
+                            break;
+
+                        case 057:
+                            UOCmd.GetSkill(SkillStr);
+                            result = SkillBool
+                                ? UIntToStr(UOCmd.SkillReal)
+                                : UIntToStr(UOCmd.SkillNorm);
+                            break;
+
+                        case 058:
+                            UOCmd.GetSkill(SkillStr);
+                            result = UIntToStr(UOCmd.SkillCap);
+                            break;
+
+                        case 059:
+                            UOCmd.GetSkill(SkillStr);
+                            switch (UOCmd.SkillLock)
+                            {
+                                case 0:
+                                    result = "up";
+                                    break;
+
+                                case 1:
+                                    result = "down";
+                                    break;
+
+                                case 2:
+                                    result = "locked";
+                                    break;
+                            }
+
+                            break;
+
+                        case 062:
+                            result = EuoConversion.CardToSys26(UOCmd.ItemRes.ItemID);
+                            break;
+
+                        case 063:
+                            result = EuoConversion.CardToSys26(UOCmd.ItemRes.ItemType);
+                            break;
+
+                        case 064:
+                            result = IntToStr(UOCmd.ItemRes.ItemKind == 0
+                                ? UOCmd.ItemRes.ItemX + FindModX
+                                : UOCmd.ItemRes.ItemX);
+                            break;
+
+                        case 065:
+                            result = IntToStr(UOCmd.ItemRes.ItemKind == 0
+                                ? UOCmd.ItemRes.ItemY + FindModY
+                                : UOCmd.ItemRes.ItemY);
+                            break;
+
+                        case 066:
+                            result = IntToStr(UOCmd.ItemRes.ItemZ);
+                            break;
+
+                        case 067:
+                            result = IntToStr(UOCmd.ItemRes.ItemKind);
+                            break;
+
+                        case 068:
+                            result = UIntToStr(UOCmd.ItemRes.ItemStack);
+                            break;
+
+                        case 069:
+                            UOCmd.GetCont(0);
+                            result = EuoConversion.CardToSys26(UOCmd.ItemRes.ContID);
+                            break;
+
+                        case 070:
+                            result = UIntToStr(UOCmd.ItemRes.ItemRep);
+                            break;
+
+                        case 071:
+                            result = UIntToStr(UOCmd.ItemRes.ItemCol);
+                            break;
+
+                        case 072:
+                            result = UIntToStr(UOCmd.ItemCnt);
+                            break;
+
+                        case 073:
+                            result = FindDist(out uint distance) ? UIntToStr(distance) : "N/A";
+                            break;
+
+                        case 075:
+                            result = UScore(UOCmd.JournalStr);
+                            variables.VarRes = result.Length > 0;
+                            break;
+
+                        case 076:
+                            result = UIntToStr(UOCmd.JournalCol);
+                            break;
+
+                        case 078:
+                            result = UIntToStr(UOCmd.ShopInfo.Pos);
+                            break;
+
+                        case 079:
+                            result = UIntToStr(UOCmd.ShopInfo.Count);
+                            break;
+
+                        case 080:
+                            result = EuoConversion.CardToSys26(UOCmd.ShopInfo.Type);
+                            break;
+
+                        case 081:
+                            result = EuoConversion.CardToSys26(UOCmd.ShopInfo.ID);
+                            break;
+
+                        case 082:
+                            result = UIntToStr(UOCmd.ShopInfo.Max);
+                            break;
+
+                        case 083:
+                            result = UIntToStr(UOCmd.ShopInfo.Price);
+                            break;
+
+                        case 084:
+                            result = UScore(UOCmd.ShopInfo.Name);
+                            break;
+
+                        case 085:
+                            result = UIntToStr(TileCount);
+                            break;
+
+                        case 086:
+                            result = UIntToStr(UOCmd.TileType);
+                            break;
+
+                        case 087:
+                            result = IntToStr(UOCmd.TileZ);
+                            break;
+
+                        case 088:
+                            result = UScore(UOCmd.TileName);
+                            break;
+
+                        case 089:
+                            result = UScore(GetTileFlags());
+                            break;
+
+                        case 090:
+                            UpdateJournal();
+                            result = UIntToStr(JIndex);
+                            break;
+
+                        case 098:
+                            result = EventObj.PropStr1 + "$";
+                            if (EventObj.PropStr2.Length > 0)
+                            {
+                                result += EventObj.PropStr2 + "$";
+                            }
+
+                            result = EuoConversion.ReplaceStr(result, "\r\n", "$");
+                            break;
+
+                        case 101:
+                            result = EuoConversion.CardToSys26(UOVar.BackpackID);
+                            break;
+
+                        case 103:
+                            UOCmd.GetCont(0);
+                            result = UIntToStr(UOVar.ContSizeX);
+                            break;
+
+                        case 104:
+                            UOCmd.GetCont(0);
+                            result = UIntToStr(UOVar.ContSizeY);
+                            break;
+
+                        case 105:
+                            result = EuoConversion.CardToSys26(UOVar.CharType);
+                            break;
+
+                        case 106:
+                            UOCmd.GetCont(0);
+                            result = UIntToStr(UOCmd.ContHP);
+                            break;
+
+                        case 108:
+                            UOCmd.BuffRefresh();
+                            result = UIntToStr(UOCmd.Buffs.Count);
+                            break;
+
+                        case 109:
+                            UOCmd.BuffRefresh();
+                            result = UIntToStr(UOCmd.Buffs.Res.ID);
+                            variables.VarRes = UOCmd.Buffs.Valid;
+                            break;
+
+                        case 110:
+                            UOCmd.BuffRefresh();
+                            result = UIntToStr(UOCmd.Buffs.Res.Cliloc);
+                            variables.VarRes = UOCmd.Buffs.Valid;
+                            break;
+
+                        case 111:
+                            UOCmd.BuffRefresh();
+                            result = UScore(UOCmd.Buffs.Res.Name);
+                            variables.VarRes = UOCmd.Buffs.Valid && result.Length > 0;
+                            break;
+
+                        case 112:
+                            UOCmd.BuffRefresh();
+                            result = UScore(UOCmd.Buffs.Res.Desc);
+                            variables.VarRes = UOCmd.Buffs.Valid && result.Length > 0;
+                            break;
+
+                        case 113:
+                            UOCmd.BuffRefresh();
+                            result = IntToStr(UOCmd.BuffTimeNow());
+                            variables.VarRes = UOCmd.Buffs.Valid;
+                            break;
+
+                        case 114:
+                            result = UOCmd.BuffBarOpen() ? "-1" : "0";
+                            variables.VarRes = UOCmd.BuffAvailable();
+                            break;
+
+                        case 125:
+                            if (UOCmd.CharMount(out mountId, out mountType))
+                            {
+                                result = EuoConversion.CardToSys26(mountId);
+                            }
+                            else
+                            {
+                                variables.VarRes = false;
+                            }
+
+                            break;
+
+                        case 126:
+                            if (UOCmd.CharMount(out mountId, out mountType))
+                            {
+                                result = EuoConversion.CardToSys26(mountType);
+                            }
+                            else
+                            {
+                                variables.VarRes = false;
+                            }
+
+                            break;
+
+                        case 127:
+                            if (UOCmd.ItemRes.ItemLayer > 0)
+                            {
+                                result = IntToStr(UOCmd.ItemRes.ItemLayer);
+                            }
+                            else
+                            {
+                                variables.VarRes = false;
+                            }
+
+                            break;
+
+                        case 502:
+                            result = UIntToStr(UOVar.LShard);
+                            break;
+
+                        case 503:
+                            result = IntToStr(UOVar.ContPosX);
+                            break;
+
+                        case 504:
+                            result = IntToStr(UOVar.ContPosY);
+                            break;
+
+                        case 505:
+                            result = IntToStr(UOVar.NextCPosX);
+                            break;
+
+                        case 506:
+                            result = IntToStr(UOVar.NextCPosY);
+                            break;
+
+                        case 507:
+                            result = UOVar.TargCurs ? "1" : "0";
+                            break;
+
+                        case 508:
+                            result = UIntToStr(UOVar.CliXRes);
+                            break;
+
+                        case 509:
+                            result = UIntToStr(UOVar.CliYRes);
+                            break;
+
+                        case 510:
+                            result = UIntToStr(UOVar.CliLeft);
+                            break;
+
+                        case 511:
+                            result = UIntToStr(UOVar.CliTop);
+                            break;
+
+                        case 512:
+                            result = UIntToStr(UOVar.LSpell);
+                            break;
+
+                        case 513:
+                            result = UIntToStr(UOVar.LSkill);
+                            break;
+
+                        case 514:
+                            result = UIntToStr(UOVar.LTargetKind);
+                            break;
+
+                        case 515:
+                            result = UIntToStr(UOVar.LTargetTile);
+                            break;
+
+                        case 516:
+                            result = IntToStr(UOVar.LTargetX);
+                            break;
+
+                        case 517:
+                            result = IntToStr(UOVar.LTargetY);
+                            break;
+
+                        case 518:
+                            result = IntToStr(UOVar.LTargetZ);
+                            break;
+
+                        case 519:
+                            result = EuoConversion.CardToSys26(UOVar.LTargetID);
+                            break;
+
+                        case 520:
+                            result = EuoConversion.CardToSys26(UOVar.LHandID);
+                            break;
+
+                        case 521:
+                            result = EuoConversion.CardToSys26(UOVar.RHandID);
+                            break;
+
+                        case 522:
+                            result = EuoConversion.CardToSys26(UOVar.LObjectID);
+                            break;
+
+                        case 523:
+                            result = UIntToStr(FindInd);
+                            break;
+
+                        case 524:
+                            result = IntToStr(FindModX) + "_" + IntToStr(FindModY);
+                            break;
+
+                        case 533:
+                            UOCmd.BuffRefresh();
+                            result = UIntToStr(UOCmd.Buffs.Pos);
+                            variables.VarRes = !UOCmd.Buffs.Gone;
+                            break;
+                    }
                 }
 
                 return variables.VarRes ? result : "N/A";
@@ -486,6 +1058,71 @@ namespace EasyUO.Parser.Script
             finally
             {
                 interpreterLock.EndWrite();
+            }
+        }
+
+        /// <summary>The original's <c>UScore</c>: spaces become underscores for these variables.</summary>
+        private static string UScore(string text)
+        {
+            return (text ?? string.Empty).Replace(' ', '_');
+        }
+
+        /// <summary>The original's <c>GetTileFlags</c>: the set bits' names, space-separated.</summary>
+        private string GetTileFlags()
+        {
+            string[] names =
+            {
+                "Background", "Weapon", "Transparent", "Translucent", "Wall", "Damaging",
+                "Impassable", "Wet", "Unknown", "Surface", "Bridge", "GenericStackable",
+                "Window", "NoShoot", "PrefixA", "PrefixAn", "Internal", "Foliage", "PartialHue",
+                "Unknown1", "Map", "Container", "Wearable", "LightSource", "Animated",
+                "NoDiagonal", "Unknown2", "Armor", "Roof", "Door", "StairBack", "StairRight",
+            };
+
+            string result = string.Empty;
+
+            for (int i = 0; i < 32; i++)
+            {
+                if ((UOCmd.TileFlags & (1u << i)) != 0)
+                {
+                    result += names[i] + " ";
+                }
+            }
+
+            return result.Length > 0 ? result.Substring(0, result.Length - 1) : string.Empty;
+        }
+
+        /// <summary>#FindDist's Chebyshev distance to the selected item, when it is on the ground.</summary>
+        private bool FindDist(out uint distance)
+        {
+            distance = 0;
+
+            if (UOCmd.ItemRes.ItemKind != 1)
+            {
+                return false;
+            }
+
+            uint x = (uint)Math.Abs(UOVar.CharPosX - UOCmd.ItemRes.ItemX);
+            distance = (uint)Math.Abs(UOVar.CharPosY - UOCmd.ItemRes.ItemY);
+
+            if (distance < x)
+            {
+                distance = x;
+            }
+
+            return true;
+        }
+
+        /// <summary>Advances #JIndex from the journal scan, or resets it to the original's 1000.</summary>
+        private void UpdateJournal()
+        {
+            if (UOCmd.ScanJournal(UOCmd.JournalRef))
+            {
+                JIndex += UOCmd.JournalCnt;
+            }
+            else
+            {
+                JIndex = 1000;
             }
         }
 

@@ -178,6 +178,19 @@ namespace EasyUO.Parser.Tests
             Assert.That(interpreter.GetVar("#WaitRes"), Is.EqualTo("N/A"));
             Assert.That(interpreter.GetVar("#JFound"), Is.EqualTo("N/A"));
             Assert.That(interpreter.GetVar("#PixCol"), Is.EqualTo("0"));
+
+            // Client-backed names stay N/A without a selected client, as the original's
+            // "if UOSel.Nr>0" gate did.
+            Assert.That(interpreter.GetVar("#CharPosX"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#CharName"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#FindID"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#Journal"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#JIndex"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#TileCnt"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#ShopCurPos"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#BuffCnt"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#MountID"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#FindLayer"), Is.EqualTo("N/A"));
         }
 
         [Test]
