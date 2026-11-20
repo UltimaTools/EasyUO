@@ -82,6 +82,22 @@ allows. `VclColor` carries the three colour encodings (plain `$00BBGGRR`, LCL `$
 colours, and the Delphi 7 `$FF0000xx` values scripts read and write) with the original's
 `ColorToVcl`/`ColorFromVcl` conversions.
 
+### Process memory
+
+`EasyUO.Common/Interop/ProcessMemory.cs` is the port of `access.pas`, and its shape is load-bearing:
+
+- `ReadMem` bisects a failed read and returns "some bytes arrived" rather than "all did", because a
+  block that ends at a mapped region's edge fails as a whole while its first bytes are readable.
+  The failed read leaves the buffer zeroed, which is why callers can rely on the unconsumed tail.
+- `WriteMem` reports the API's own answer; there is no retry, and the code-cave writes need that.
+- `PeImage` locates the image (a 32-bit client's PEB under WOW64, the legacy `$400000` otherwise),
+  parses the PE header for the executable section range, and scans it with `BytePattern`, the
+  managed port of the codebase's one inline-assembly routine.
+
+`MCDefault`, the "move cursor" flag that lived in `access.pas` as a global, moves to the app's
+settings object when the interpreter is ported (stage M2): it is a UI setting that two interpreter
+commands read, not a property of process memory.
+
 ---
 
 ## 4. Two boundaries that did not exist in the Pascal build
@@ -175,13 +191,15 @@ dotnet test  EasyUO.sln
 
 | Suite | State |
 |---|---|
-| `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, layer rules. Green. |
+| `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, lock semantics, process memory and PE parsing, layer rules. Green. |
 | `EasyUO.Engine.Tests` | Golden fixture shape (220 versions, 81 fields), engine layer rule. Green. The client-data parity comparison is `[Explicit]` until `CstDb` is ported (M1). |
 | `EasyUO.Parser.Tests` | `EuoConversion` ported with its Pascal suite (26 cases) plus the parser's headless rule. Green. |
 | `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
 | `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
 
-Last full run: 101 passed, 0 failed, 1 skipped by design (`CstDbParityTests`, `[Explicit]`).
+Last full run: 123 passed, 0 failed, 1 skipped by design (`CstDbParityTests`, `[Explicit]`).
+The process-memory tests open a handle to the test process itself and claim fixed low addresses;
+where the OS refuses, they skip with an explicit reason rather than failing.
 
 ---
 
