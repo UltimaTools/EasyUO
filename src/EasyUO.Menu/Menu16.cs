@@ -1,0 +1,1212 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+using EasyUO.Common.Graphics;
+using EasyUO.Common.Text;
+using EasyUO.Parser.Menu;
+using EasyUO.Parser.Script;
+using EasyUO.Parser.Text;
+
+namespace EasyUO.Menu
+{
+    /// <summary>
+    /// Port of <c>parser/EuoMenu16.pas</c>'s <c>TMenu16</c>: the EasyUO 1.6 MENU logic. The
+    /// control registry is the binary's TObjMgr (names lower-case, first registration wins,
+    /// unregistered controls are kept and freed with the interpreter), and the command syntax is
+    /// TOldParser.MenuProc's.
+    ///
+    /// This slice implements the controls, the command parser and the GET/SET answers. The
+    /// compiled property table (GETPROP/SETPROP/GETDEF/SETDEF) and the golden geometry replay are
+    /// the next slice; those commands are accepted and leave the defaults alone for now.
+    /// </summary>
+    public sealed class Menu16 : IMenuEngine
+    {
+        private const int MtForm = 0x001;
+        private const int MtPanel = 0x002;
+        private const int MtText = 0x004;
+        private const int MtButton = 0x008;
+        private const int MtEdit = 0x010;
+        private const int MtCheck = 0x020;
+        private const int MtRadio = 0x040;
+        private const int MtCombo = 0x080;
+        private const int MtList = 0x100;
+        private const int MtImage = 0x200;
+        private const int MtMemo = 0x800;
+
+        private sealed class Item
+        {
+            public string Name;
+            public Control Control;
+            public int Kind;
+            public string RawText;
+            public bool HasRaw;
+        }
+
+        private sealed class Defaults
+        {
+            public int Alignment;
+            public int Colour = VclColor.FromSystemIndex(15);
+            public Font Font = new Font("Arial", 10f);
+            public Control Parent;
+        }
+
+        private readonly List<Item> items = new List<Item>();
+        private readonly List<Control> created = new List<Control>();
+        private readonly List<Defaults> defaultStack = new List<Defaults>();
+        private readonly MenuForm dispatcher;
+
+        private Defaults defaults = new Defaults();
+        private Control protect;
+        private string menuButton = string.Empty;
+        private string menuRes = string.Empty;
+
+        public Menu16()
+        {
+            dispatcher = new MenuForm();
+            dispatcher.CreateControl();
+            dispatcher.Visible = false;
+        }
+
+        public string MenuButton
+        {
+            get
+            {
+                return dispatcher.InvokeRequired
+                    ? (string)dispatcher.Invoke(new Func<string>(delegate { return menuButton; }))
+                    : menuButton == "form0" ? "CLOSED" : menuButton;
+            }
+
+            set
+            {
+                if (dispatcher.InvokeRequired)
+                {
+                    dispatcher.Invoke(new Action(delegate { menuButton = value ?? string.Empty; }));
+                }
+                else
+                {
+                    menuButton = value ?? string.Empty;
+                }
+            }
+        }
+
+        public string MenuRes
+        {
+            get
+            {
+                return dispatcher.InvokeRequired
+                    ? (string)dispatcher.Invoke(new Func<string>(delegate { return menuRes; }))
+                    : menuRes;
+            }
+
+            set
+            {
+                if (dispatcher.InvokeRequired)
+                {
+                    dispatcher.Invoke(new Action(delegate { menuRes = value ?? string.Empty; }));
+                }
+                else
+                {
+                    menuRes = value ?? string.Empty;
+                }
+            }
+        }
+
+        public void Start()
+        {
+            Ui(delegate
+            {
+                ClearMenu();
+                menuRes = string.Empty;
+                FormCreate("form0", 100, 100, 295, 170, "EUO Menu");
+            });
+        }
+
+        public void Stop()
+        {
+            Ui(delegate
+            {
+                ClearMenu();
+                menuRes = string.Empty;
+            });
+        }
+
+        public void Dispose()
+        {
+            Ui(delegate
+            {
+                ClearMenu();
+                dispatcher.Dispose();
+            });
+        }
+
+        public void Run(ParList line)
+        {
+            if (dispatcher.InvokeRequired)
+            {
+                ParList copy = Clone(line);
+                dispatcher.Invoke(new Action(delegate { RunCore(copy); }));
+            }
+            else
+            {
+                RunCore(line);
+            }
+        }
+
+        private void RunCore(ParList line)
+        {
+            if (line.Count < 2)
+            {
+                return;
+            }
+
+            string sub = line[1].StrU;
+
+            if (sub == "GETPROP" || sub == "SETPROP" || sub == "GETDEF"
+                || sub == "SETDEF" || sub == "PUSHDEF" || sub == "POPDEF")
+            {
+                // The compiled property table is the next slice; the words are recognised.
+                return;
+            }
+
+            if (sub == "SHOW")
+            {
+                MenuForm form = Form0();
+                if (form == null)
+                {
+                    return;
+                }
+
+                if (line.Count >= 4 && line[2].IntValid && line[3].IntValid)
+                {
+                    form.Left = (int)line[2].Int;
+                    form.Top = (int)line[3].Int;
+                }
+
+                form.Show();
+                form.TopMost = true;
+            }
+            else if (sub == "HIDE")
+            {
+                MenuForm form = Form0();
+                if (form != null)
+                {
+                    form.Hide();
+                }
+            }
+            else if (sub == "HIDEEUO")
+            {
+                MenuForm form = Form0();
+                if (form != null)
+                {
+                    form.HideEUO();
+                }
+            }
+            else if (sub == "CLEAR")
+            {
+                MenuClear();
+            }
+            else if (sub == "DELETE")
+            {
+                if (line.Count > 2)
+                {
+                    Delete(FindCtrl(line[2].Str));
+                }
+            }
+            else if (sub == "ACTIVATE")
+            {
+                if (line.Count > 2)
+                {
+                    Activate(line[2].Str);
+                }
+            }
+            else if (sub == "GET")
+            {
+                if (line.Count > 2)
+                {
+                    Get(line[2].Str);
+                }
+            }
+            else if (sub == "GETNUM")
+            {
+                if (line.Count < 3)
+                {
+                    return;
+                }
+
+                Get(line[2].Str);
+                if (!EuoConversion.IsNumber(menuRes) && line.Count > 3)
+                {
+                    menuRes = line[3].Str;
+                }
+            }
+            else if (sub == "SET")
+            {
+                if (line.Count > 2)
+                {
+                    SetValue(line[2].Str, Rest(line, 3));
+                }
+            }
+            else if (sub == "WINDOW")
+            {
+                RunWindow(line);
+            }
+            else if (sub == "FONT")
+            {
+                RunFont(line);
+            }
+            else if (sub == "FORM")
+            {
+                if (line.Count >= 7
+                    && line[3].IntValid && line[4].IntValid
+                    && line[5].IntValid && line[6].IntValid)
+                {
+                    FormCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        (int)line[5].Int, (int)line[6].Int, Rest(line, 7));
+                }
+            }
+            else if (sub == "PANEL")
+            {
+                if (line.Count >= 7
+                    && line[3].IntValid && line[4].IntValid
+                    && line[5].IntValid && line[6].IntValid)
+                {
+                    PanelCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        (int)line[5].Int, (int)line[6].Int);
+                }
+            }
+            else if (sub == "TEXT")
+            {
+                if (line.Count >= 5 && line[3].IntValid && line[4].IntValid)
+                {
+                    TextCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        EuoConversion.ReplaceStr(Rest(line, 5), "$", "\r\n"));
+                }
+            }
+            else if (sub == "BUTTON")
+            {
+                if (line.Count >= 7
+                    && line[3].IntValid && line[4].IntValid
+                    && line[5].CardValid && line[6].CardValid)
+                {
+                    ButtonCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        (int)line[5].Int, (int)line[6].Int, Rest(line, 7));
+                }
+            }
+            else if (sub == "EDIT")
+            {
+                if (line.Count >= 6
+                    && line[3].IntValid && line[4].IntValid && line[5].CardValid)
+                {
+                    EditCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        (int)line[5].Int, Rest(line, 6));
+                }
+            }
+            else if (sub == "MEMO")
+            {
+                if (line.Count >= 7
+                    && line[3].IntValid && line[4].IntValid
+                    && line[5].CardValid && line[6].CardValid)
+                {
+                    MemoCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        (int)line[5].Int, (int)line[6].Int, Rest(line, 7));
+                }
+            }
+            else if (sub == "CHECK" || sub == "RADIO")
+            {
+                if (line.Count >= 8
+                    && line[3].IntValid && line[4].IntValid
+                    && line[5].CardValid && line[6].CardValid && line[7].IntValid)
+                {
+                    CheckCreate(
+                        line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                        (int)line[5].Int, (int)line[6].Int, line[7].Int != 0,
+                        Rest(line, 8), sub == "RADIO");
+                }
+            }
+            else if (sub == "LIST" || sub == "COMBO")
+            {
+                RunList(sub, line);
+            }
+            else if (sub == "SHAPE")
+            {
+                RunShape(line);
+            }
+            else if (sub == "IMAGE")
+            {
+                if (line[2].StrU == "CREATE"
+                    && line.Count >= 8
+                    && line[4].IntValid && line[5].IntValid
+                    && line[6].CardValid && line[7].CardValid)
+                {
+                    ImageCreate(
+                        line[3].Str, (int)line[4].Int, (int)line[5].Int,
+                        (int)line[6].Int, (int)line[7].Int);
+                }
+
+                RunImage(line);
+            }
+        }
+
+        private void RunWindow(ParList line)
+        {
+            MenuForm form = Form0();
+            if (form == null || line.Count < 3)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "SIZE")
+            {
+                if (line.Count >= 5 && line[3].CardValid && line[4].CardValid)
+                {
+                    form.ClientSize = new Size((int)line[3].Int, (int)line[4].Int);
+                }
+            }
+            else if (line[2].StrU == "COLOR")
+            {
+                if (line.Count >= 4)
+                {
+                    int colour = EuoConversion.SToCol(line[3].Str, out bool converted);
+                    if (converted)
+                    {
+                        form.BackColor = MenuImages.ToColor(colour);
+                    }
+                }
+            }
+            else if (line[2].StrU == "TITLE")
+            {
+                form.Text = Rest(line, 3);
+            }
+            else if (line[2].StrU == "TRANSPARENT")
+            {
+                if (line.Count > 3 && line[3].CardValid && line[3].Int < 101)
+                {
+                    form.SetTransparency((byte)(line[3].Int * 235 / 100 + 20));
+                }
+            }
+        }
+
+        private void RunFont(ParList line)
+        {
+            if (line.Count < 3)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "NAME" && line.Count > 3)
+            {
+                defaults.Font = new Font(
+                    Rest(line, 3), defaults.Font.Size, defaults.Font.Style);
+            }
+            else if (line[2].StrU == "ALIGN" && line.Count >= 4)
+            {
+                if (line[3].StrU == "LEFT")
+                {
+                    defaults.Alignment = 0;
+                }
+
+                if (line[3].StrU == "RIGHT")
+                {
+                    defaults.Alignment = 1;
+                }
+
+                if (line[3].StrU == "CENTER")
+                {
+                    defaults.Alignment = 2;
+                }
+            }
+            else if (line[2].StrU == "SIZE" && line.Count > 3 && line[3].CardValid)
+            {
+                defaults.Font = new Font(
+                    defaults.Font.Name, (float)line[3].Int, defaults.Font.Style);
+            }
+            else if (line[2].StrU == "COLOR" && line.Count >= 4)
+            {
+                int colour = EuoConversion.SToCol(line[3].Str, out bool converted);
+                if (converted)
+                {
+                    defaults.Font = new Font(
+                        defaults.Font.Name, defaults.Font.Size, defaults.Font.Style);
+                    // Font colour is per control in WinForms; keep it in the defaults object.
+                    defaultsFontColour = colour;
+                }
+            }
+            else if (line[2].StrU == "BGCOLOR" && line.Count >= 4)
+            {
+                int colour = EuoConversion.SToCol(line[3].Str, out bool converted);
+                if (converted)
+                {
+                    defaults.Colour = colour;
+                }
+            }
+            else if (line[2].StrU == "STYLE")
+            {
+                FontStyle style = System.Drawing.FontStyle.Regular;
+                if (line.Count >= 4)
+                {
+                    string value = line[3].StrU;
+                    if (value.IndexOf('B') >= 0)
+                    {
+                        style |= System.Drawing.FontStyle.Bold;
+                    }
+
+                    if (value.IndexOf('I') >= 0)
+                    {
+                        style |= System.Drawing.FontStyle.Italic;
+                    }
+
+                    if (value.IndexOf('U') >= 0)
+                    {
+                        style |= System.Drawing.FontStyle.Underline;
+                    }
+
+                    if (value.IndexOf('S') >= 0)
+                    {
+                        style |= System.Drawing.FontStyle.Strikeout;
+                    }
+                }
+
+                defaults.Font = new Font(defaults.Font.Name, defaults.Font.Size, style);
+            }
+        }
+
+        private int defaultsFontColour = VclColor.Black;
+
+        private void RunList(string sub, ParList line)
+        {
+            if (line.Count < 3)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "CREATE")
+            {
+                if (sub == "LIST")
+                {
+                    if (line.Count >= 8
+                        && line[4].IntValid && line[5].IntValid
+                        && line[6].CardValid && line[7].CardValid)
+                    {
+                        ListCreate(
+                            line[3].Str, (int)line[4].Int, (int)line[5].Int,
+                            (int)line[6].Int, (int)line[7].Int);
+                    }
+                }
+                else if (line.Count >= 7
+                    && line[4].IntValid && line[5].IntValid && line[6].CardValid)
+                {
+                    ComboCreate(
+                        line[3].Str, (int)line[4].Int, (int)line[5].Int, (int)line[6].Int);
+                }
+            }
+
+            if (line.Count < 4)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "ADD")
+            {
+                ComboListAdd(line[3].Str, Rest(line, 4));
+            }
+            else if (line[2].StrU == "CLEAR")
+            {
+                ComboListClear(line[3].Str);
+            }
+            else if (line[2].StrU == "SELECT" && line.Count > 4 && line[4].IntValid)
+            {
+                ComboListSelect(line[3].Str, (int)line[4].Int);
+            }
+        }
+
+        private void RunShape(ParList line)
+        {
+            if (line.Count < 13
+                || !(line[3].IntValid && line[4].IntValid)
+                || !(line[5].CardValid && line[6].CardValid && line[7].CardValid)
+                || !(line[8].CardValid && line[9].CardValid && line[11].CardValid))
+            {
+                return;
+            }
+
+            int lineColour = EuoConversion.SToCol(line[10].Str, out bool lineConverted);
+            if (!lineConverted)
+            {
+                return;
+            }
+
+            int fillColour = EuoConversion.SToCol(line[12].Str, out bool fillConverted);
+            if (!fillConverted)
+            {
+                return;
+            }
+
+            ShapeCreate(
+                line[2].Str, (int)line[3].Int, (int)line[4].Int,
+                (int)line[5].Int, (int)line[6].Int, (int)line[7].Int,
+                (int)line[8].Int, lineColour, fillColour);
+        }
+
+        private void RunImage(ParList line)
+        {
+            if (line.Count < 6 || !(line[4].IntValid && line[5].IntValid))
+            {
+                return;
+            }
+
+            Control control = FindCtrl(line[3].Str);
+            if (control == null)
+            {
+                return;
+            }
+
+            PictureBox image = control as PictureBox;
+            if (image == null)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "POS")
+            {
+                image.Left = (int)line[4].Int;
+                image.Top = (int)line[5].Int;
+            }
+
+            if (line.Count < 7)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "PIX")
+            {
+                int colour = EuoConversion.SToCol(line[6].Str, out bool converted);
+                if (converted)
+                {
+                    MenuImages.Pix((Bitmap)image.Image, (int)line[4].Int, (int)line[5].Int, colour);
+                    image.Refresh();
+                }
+            }
+
+            if (line[2].StrU == "FLOODFILL")
+            {
+                int colour = EuoConversion.SToCol(line[6].Str, out bool converted);
+                if (converted)
+                {
+                    MenuImages.FloodFill(
+                        (Bitmap)image.Image, (int)line[4].Int, (int)line[5].Int, colour);
+                    image.Refresh();
+                }
+            }
+
+            if (line[2].StrU == "FILE")
+            {
+                MenuImages.File(
+                    (Bitmap)image.Image, (int)line[4].Int, (int)line[5].Int, line[6].Str);
+                image.Refresh();
+            }
+
+            if (line.Count < 8 || !(line[6].CardValid && line[7].CardValid))
+            {
+                return;
+            }
+
+            if (line[2].StrU == "POS")
+            {
+                image.Width = (int)line[6].Int;
+                image.Height = (int)line[7].Int;
+                image.SizeMode = PictureBoxSizeMode.StretchImage;
+            }
+
+            if (line.Count < 9)
+            {
+                return;
+            }
+
+            int lineColour2 = EuoConversion.SToCol(line[8].Str, out bool lineConverted);
+            if (!lineConverted)
+            {
+                return;
+            }
+
+            int width = 1;
+            if (line[2].StrU == "LINE")
+            {
+                if (line.Count > 9 && line[9].CardValid)
+                {
+                    width = (int)line[9].Int;
+                }
+
+                MenuImages.Line(
+                    (Bitmap)image.Image, (int)line[4].Int, (int)line[5].Int,
+                    (int)line[6].Int, (int)line[7].Int, lineColour2, width);
+                image.Refresh();
+            }
+
+            if (line.Count < 10)
+            {
+                return;
+            }
+
+            if (line[2].StrU == "ELLIPSE")
+            {
+                MenuImages.Ellipse(
+                    (Bitmap)image.Image, (int)line[4].Int, (int)line[5].Int,
+                    (int)line[6].Int, (int)line[7].Int, lineColour2, line[9].Int != 0, width);
+                image.Refresh();
+            }
+
+            if (line[2].StrU == "RECTANGLE")
+            {
+                MenuImages.Rectangle(
+                    (Bitmap)image.Image, (int)line[4].Int, (int)line[5].Int,
+                    (int)line[6].Int, (int)line[7].Int, lineColour2, line[9].Int != 0, width);
+                image.Refresh();
+            }
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Creation and registry.
+
+        private void FormCreate(string name, int x, int y, int width, int height, string caption)
+        {
+            MenuForm form = new MenuForm();
+            form.FormBorderStyle = FormBorderStyle.FixedSingle;
+            form.MaximizeBox = false;
+            form.Left = x;
+            form.Top = y;
+            form.ClientSize = new Size(Math.Max(0, width) + 10, Math.Max(0, height) + 10);
+            form.Text = caption;
+            form.FormClosing += delegate(object sender, FormClosingEventArgs e)
+            {
+                e.Cancel = true;
+                form.Hide();
+                menuButton = "form0";
+            };
+
+            created.Add(form);
+            AddCtrl(form, name, MtForm);
+            SetDefaultParent(form);
+        }
+
+        private void PanelCreate(string name, int x, int y, int width, int height)
+        {
+            Panel panel = new Panel();
+            panel.Left = x;
+            panel.Top = y;
+            panel.Width = width;
+            panel.Height = height;
+            panel.BorderStyle = BorderStyle.None;
+            panel.BackColor = MenuImages.ToColor(defaults.Colour);
+            panel.Parent = DefaultBox();
+            created.Add(panel);
+            AddCtrl(panel, name, MtPanel);
+            SetDefaultParent(panel);
+        }
+
+        private void TextCreate(string name, int x, int y, string text)
+        {
+            Label label = new Label();
+            label.AutoSize = false;
+            label.Left = x;
+            label.Top = y;
+            label.Width = 0;
+            ApplyDefaults(label);
+            label.Parent = DefaultBox();
+            created.Add(label);
+            SetCaption(AddCtrl(label, name, MtText), label, text);
+        }
+
+        private void ButtonCreate(string name, int x, int y, int width, int height, string text)
+        {
+            MenuButton button = new MenuButton();
+            button.Left = x;
+            button.Top = y;
+            button.Width = width;
+            button.Height = height;
+            ApplyDefaults(button);
+            button.Parent = DefaultBox();
+            button.Click += delegate { menuButton = Latin1.AsciiLower(name); };
+            created.Add(button);
+            SetCaption(AddCtrl(button, name, MtButton), button, text);
+        }
+
+        private void EditCreate(string name, int x, int y, int width, string text)
+        {
+            MenuEdit edit = new MenuEdit();
+            edit.Left = x;
+            edit.Top = y;
+            edit.Width = width;
+            edit.Text = text;
+            ApplyDefaults(edit);
+            edit.Parent = DefaultBox();
+            created.Add(edit);
+            AddCtrl(edit, name, MtEdit);
+        }
+
+        private void MemoCreate(string name, int x, int y, int width, int height, string text)
+        {
+            MenuMemo memo = new MenuMemo();
+            memo.Left = x;
+            memo.Top = y;
+            memo.Width = width;
+            memo.Height = height;
+            memo.Multiline = true;
+            memo.ScrollBars = ScrollBars.Both;
+            memo.WordWrap = false;
+            memo.AcceptsTab = false;
+            memo.Text = EuoConversion.ReplaceStr(text, "$", "\r\n");
+            ApplyDefaults(memo);
+            memo.Parent = DefaultBox();
+            created.Add(memo);
+            AddCtrl(memo, name, MtMemo);
+        }
+
+        private void CheckCreate(
+            string name, int x, int y, int width, int height,
+            bool isChecked, string text, bool radio)
+        {
+            Control check = radio ? (Control)new RadioButton() : new CheckBox();
+            check.AutoSize = false;
+            check.Left = x;
+            check.Top = y;
+            check.Width = width;
+            check.Height = height;
+            if (radio)
+            {
+                ((RadioButton)check).Checked = isChecked;
+            }
+            else
+            {
+                ((CheckBox)check).Checked = isChecked;
+            }
+
+            ApplyDefaults(check);
+            check.Parent = DefaultBox();
+            created.Add(check);
+            SetCaption(AddCtrl(check, name, radio ? MtRadio : MtCheck), check, text);
+        }
+
+        private void ComboCreate(string name, int x, int y, int width)
+        {
+            MenuCombo combo = new MenuCombo();
+            combo.Left = x;
+            combo.Top = y;
+            combo.Width = width;
+            combo.DropDownStyle = ComboBoxStyle.DropDownList;
+            combo.Tag = -1;
+            combo.SelectedIndexChanged += delegate { combo.Tag = combo.SelectedIndex; };
+            ApplyDefaults(combo);
+            combo.Parent = DefaultBox();
+            created.Add(combo);
+            AddCtrl(combo, name, MtCombo);
+        }
+
+        private void ListCreate(string name, int x, int y, int width, int height)
+        {
+            ListBox list = new ListBox();
+            list.Left = x;
+            list.Top = y;
+            list.Width = width;
+            list.Height = height;
+            ApplyDefaults(list);
+            list.Parent = DefaultBox();
+            created.Add(list);
+            AddCtrl(list, name, MtList);
+        }
+
+        private void ImageCreate(string name, int x, int y, int width, int height)
+        {
+            MenuImageBox image = new MenuImageBox();
+            image.Left = x;
+            image.Top = y;
+            image.Width = width;
+            image.Height = height;
+            image.Image = MenuImages.NewMenuImage(width, height);
+            image.SizeMode = PictureBoxSizeMode.StretchImage;
+            image.Parent = DefaultBox();
+            created.Add(image);
+            AddCtrl(image, name, MtImage);
+        }
+
+        private void ShapeCreate(
+            string name, int x, int y, int width, int height, int shapeType,
+            int lineWidth, int lineColour, int fillColour)
+        {
+            MenuShape shape = new MenuShape();
+            shape.Left = x;
+            shape.Top = y;
+            shape.Width = width;
+            shape.Height = height;
+            shape.ShapeType = shapeType;
+            shape.LineWidth = Math.Max(1, lineWidth);
+            shape.LineColor = lineColour;
+            shape.FillType = 0;
+            shape.FillColor = fillColour;
+            shape.Parent = DefaultBox();
+            created.Add(shape);
+            AddCtrl(shape, name, MtPanel);
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Values.
+
+        private void Get(string name)
+        {
+            menuRes = "N/A";
+            Control control = FindCtrl(name);
+            if (control == null)
+            {
+                return;
+            }
+
+            if (control is MenuMemo memo)
+            {
+                menuRes = EuoConversion.ReplaceStr(
+                    EuoConversion.ReplaceStr(memo.Text, "\r\n", "$"), "\n", "$");
+            }
+            else if (control is TextBox edit)
+            {
+                menuRes = edit.Text;
+            }
+            else if (control is ComboBox combo)
+            {
+                menuRes = NumberText.IntToStr((int)(combo.Tag ?? -1) + 1);
+            }
+            else if (control is ListBox list)
+            {
+                menuRes = NumberText.IntToStr(list.SelectedIndex + 1);
+            }
+            else if (control is RadioButton radio)
+            {
+                menuRes = radio.Checked ? "-1" : "0";
+            }
+            else if (control is CheckBox check)
+            {
+                menuRes = check.Checked ? "-1" : "0";
+            }
+        }
+
+        private void SetValue(string name, string text)
+        {
+            Item item = Find(name);
+            if (item == null)
+            {
+                return;
+            }
+
+            if (item.Control is MenuMemo memo)
+            {
+                memo.Text = EuoConversion.ReplaceStr(text, "$", "\r\n");
+            }
+            else if (item.Control is TextBox edit)
+            {
+                edit.Text = text;
+            }
+            else if (item.Control is Label label)
+            {
+                SetCaption(item, label, text);
+            }
+            else if (item.Control is MenuButton button)
+            {
+                SetCaption(item, button, text);
+            }
+            else if (item.Control is RadioButton radio)
+            {
+                radio.Checked = EuoConversion.SToI64Def(text, 0) != 0;
+            }
+            else if (item.Control is CheckBox check)
+            {
+                check.Checked = EuoConversion.SToI64Def(text, 0) != 0;
+            }
+        }
+
+        private void SetCaption(Item item, Control control, string text)
+        {
+            string shown = control is MenuForm
+                ? text
+                : SymbolFont.RemapForSymbolFont(text, control.Font.Name);
+
+            control.Text = shown;
+            if (item != null)
+            {
+                item.RawText = text;
+                item.HasRaw = shown != text;
+            }
+        }
+
+        private void ComboListAdd(string name, string text)
+        {
+            Control control = FindCtrl(name);
+
+            if (control is ListBox list)
+            {
+                list.Items.Add(text);
+            }
+            else if (control is ComboBox combo)
+            {
+                combo.Items.Add(text);
+            }
+        }
+
+        private void ComboListSelect(string name, int index)
+        {
+            Control control = FindCtrl(name);
+
+            if (control is ListBox list)
+            {
+                if (index - 1 >= -1 && index - 1 < list.Items.Count)
+                {
+                    list.SelectedIndex = index - 1;
+                }
+            }
+            else if (control is ComboBox combo)
+            {
+                combo.SelectedIndex = index - 1;
+                combo.Tag = index - 1;
+            }
+        }
+
+        private void ComboListClear(string name)
+        {
+            Control control = FindCtrl(name);
+
+            if (control is ListBox list)
+            {
+                list.Items.Clear();
+            }
+            else if (control is ComboBox combo)
+            {
+                combo.Items.Clear();
+                combo.Tag = -1;
+            }
+        }
+
+        private void Activate(string name)
+        {
+            Control control = FindCtrl(name);
+            if (control == null)
+            {
+                return;
+            }
+
+            MenuForm form = control.FindForm() as MenuForm;
+            if (form != null)
+            {
+                form.Activate();
+            }
+
+            if (control is TextBoxBase || control is MenuButton
+                || control is ComboBox || control is ListBox || control is CheckBox)
+            {
+                control.Focus();
+            }
+        }
+
+        private void MenuClear()
+        {
+            Control form = FindCtrl("form0");
+            protect = form;
+            ClearMenu();
+            protect = null;
+
+            if (form != null)
+            {
+                AddCtrl(form, "form0", MtForm);
+                SetDefaultParent(form);
+            }
+            else
+            {
+                SetDefaultParent(null);
+            }
+        }
+
+        private void ClearMenu()
+        {
+            for (int i = items.Count - 1; i >= 0; i--)
+            {
+                if (items[i].Control != protect)
+                {
+                    FreeCtrl(items[i].Control);
+                    items.RemoveAt(i);
+                }
+            }
+
+            for (int i = defaultStack.Count - 1; i >= 0; i--)
+            {
+                defaultStack[i].Font.Dispose();
+                defaultStack.RemoveAt(i);
+            }
+
+            defaults = new Defaults();
+            menuButton = string.Empty;
+        }
+
+        private void Delete(Control control)
+        {
+            if (control == null)
+            {
+                return;
+            }
+
+            Item item = Find(control);
+            if (item != null)
+            {
+                items.Remove(item);
+            }
+
+            FreeCtrl(control);
+        }
+
+        private void FreeCtrl(Control control)
+        {
+            if (control == null)
+            {
+                return;
+            }
+
+            if (control == protect)
+            {
+                return;
+            }
+
+            created.Remove(control);
+            control.Dispose();
+        }
+
+        private MenuForm Form0()
+        {
+            return FindCtrl("form0") as MenuForm;
+        }
+
+        private Control DefaultBox()
+        {
+            if (defaults.Parent is MenuForm form)
+            {
+                return form.Surface;
+            }
+
+            return defaults.Parent;
+        }
+
+        private void SetDefaultParent(Control control)
+        {
+            if (control is MenuForm form)
+            {
+                defaults.Parent = form;
+            }
+            else
+            {
+                defaults.Parent = control;
+            }
+        }
+
+        private void ApplyDefaults(Control control)
+        {
+            control.Font = new Font(defaults.Font.Name, defaults.Font.Size, defaults.Font.Style);
+            control.ForeColor = MenuImages.ToColor(defaultsFontColour);
+            control.BackColor = MenuImages.ToColor(defaults.Colour);
+        }
+
+        private Item AddCtrl(Control control, string name, int kind)
+        {
+            if (control == null || string.IsNullOrEmpty(name))
+            {
+                return null;
+            }
+
+            if (Find(name) != null || Find(control) != null)
+            {
+                return null;
+            }
+
+            Item added = new Item();
+            added.Name = Latin1.AsciiLower(name);
+            added.Control = control;
+            added.Kind = kind;
+            items.Add(added);
+            return added;
+        }
+
+        private Item Find(string name)
+        {
+            string key = Latin1.AsciiLower(name);
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].Name == key)
+                {
+                    return items[i];
+                }
+            }
+
+            return null;
+        }
+
+        private Item Find(Control control)
+        {
+            for (int i = 0; i < items.Count; i++)
+            {
+                if (items[i].Control == control)
+                {
+                    return items[i];
+                }
+            }
+
+            return null;
+        }
+
+        private Control FindCtrl(string name)
+        {
+            Item item = Find(name);
+            return item == null ? null : item.Control;
+        }
+
+        private static string Rest(ParList line, int first)
+        {
+            string result = string.Empty;
+
+            for (int i = first; i < line.Count; i++)
+            {
+                result += line[i].Str + " ";
+            }
+
+            return ByteString.Trim(result);
+        }
+
+        private ParList Clone(ParList source)
+        {
+            ParList copy = new ParList();
+
+            for (int i = 0; i < source.Count; i++)
+            {
+                copy.AddNew();
+                copy.Last.Str = source[i].Str;
+                copy.Last.StrU = source[i].StrU;
+                copy.Last.Int = source[i].Int;
+                copy.Last.IntValid = source[i].IntValid;
+                copy.Last.CardValid = source[i].CardValid;
+            }
+
+            return copy;
+        }
+
+        private void Ui(Action action)
+        {
+            if (dispatcher.InvokeRequired)
+            {
+                dispatcher.Invoke(action);
+            }
+            else
+            {
+                action();
+            }
+        }
+    }
+}
