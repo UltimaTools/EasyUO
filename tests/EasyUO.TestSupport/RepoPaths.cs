@@ -41,6 +41,23 @@ namespace EasyUO.TestSupport
             return path;
         }
 
+        /// <summary>
+        /// A fixture folder that must exist. The map tests take a folder, not a file, because the
+        /// unit under test opens a family of files next to one another.
+        /// </summary>
+        public static string ExistingFixtureDirectory(params string[] parts)
+        {
+            string path = Fixture(parts);
+            if (!Directory.Exists(path))
+            {
+                throw new DirectoryNotFoundException(
+                    "Fixture folder missing: " + path + ". Fixtures are copied from the Pascal " +
+                    "reference repository into tests/fixtures and are part of the working tree.");
+            }
+
+            return path;
+        }
+
         private static string FindRoot()
         {
             DirectoryInfo directory = new DirectoryInfo(AppContext.BaseDirectory);
