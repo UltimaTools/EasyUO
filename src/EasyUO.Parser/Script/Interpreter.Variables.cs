@@ -1061,6 +1061,56 @@ namespace EasyUO.Parser.Script
             }
         }
 
+        /// <summary>
+        /// The variable-tree text: every built-in value, then the user, local-namespace and
+        /// global-namespace stores. The Pascal built it from the same three <c>ListVars</c> calls.
+        /// </summary>
+        public string GetVarDump()
+        {
+            interpreterLock.BeginWrite();
+            try
+            {
+                System.Text.StringBuilder result = new System.Text.StringBuilder();
+
+                for (int i = 0; i < speedNames.Count; i++)
+                {
+                    result.Append('#').Append(speedNames[i]).Append(": ")
+                        .Append(GetVar("#" + speedNames[i])).Append("\r\n");
+                }
+
+                AppendDump(result, vars.UserVars.ListVars(string.Empty), string.Empty, vars.UserVars);
+                AppendDump(result, vars.NSLocal.ListVars("!"), "!L~", vars.NSLocal);
+                AppendDump(result, vars.NSGlobal.ListVars("!"), "!G~", vars.NSGlobal);
+
+                if (result.Length >= 2)
+                {
+                    result.Length -= 2;
+                }
+
+                return result.ToString();
+            }
+            finally
+            {
+                interpreterLock.EndWrite();
+            }
+        }
+
+        private void AppendDump(
+            System.Text.StringBuilder result, string names, string prefix, VarList list)
+        {
+            foreach (string name in names.Split(new[] { "\r\n" }, StringSplitOptions.None))
+            {
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                string lookup = prefix.StartsWith("!L", StringComparison.Ordinal) ? "!" + name : name;
+                result.Append(prefix).Append(name).Append(": ")
+                    .Append(list.GetVar(lookup)).Append("\r\n");
+            }
+        }
+
         /// <summary>The original's <c>UScore</c>: spaces become underscores for these variables.</summary>
         private static string UScore(string text)
         {
