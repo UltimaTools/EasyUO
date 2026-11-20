@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Development-only tool: lifts the wearables table out of the Pascal
+    uo/wearables.pas and writes it as C#. It ships with nothing.
+
+      dotnet run (project tools/EasyUO.WearablesGen) then pass the path to
+      ../../EasyUOReforged/uo/wearables.pas
+
+    See Program.cs for why the table is generated rather than transcribed.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EasyUO.WearablesGen</RootNamespace>
+    <AssemblyName>EasyUO.WearablesGen</AssemblyName>
+  </PropertyGroup>
+
+</Project>

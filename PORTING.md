@@ -42,8 +42,9 @@ and a reviewer can navigate by the name they already know. Where a Pascal unit i
 to be hard to review, it becomes a `partial` class split by feature family (command groups,
 menu control types) with the file names naming the family.
 
-`tools/` holds development-only programs that ship with nothing. Today that is
-`EasyUO.CstDbGen`, which regenerates the client data tables from the Pascal source (see §5).
+`tools/` holds development-only programs that ship with nothing. Today those are
+`EasyUO.CstDbGen`, which regenerates the client data tables from the Pascal source, and
+`EasyUO.WearablesGen`, which regenerates the wearables table (see §5).
 
 ---
 
@@ -144,11 +145,17 @@ the existing deadlock guard, not a new convention.
   dotnet run --project tools/EasyUO.CstDbGen -- ../EasyUOReforged/uo/uoclidata.pas
   ```
 
-  The generator reads tables, not code, and refuses to run when a table's declared
-  `array[0..n]` bounds disagree with the rows it found -- so a source change shows up as a failed
-  generation instead of a quietly shorter table. Each output file records the SHA-256 of the
-  source it came from. The golden fixture remains the gate that proves the generation faithful:
-  it was extracted from the *original* Delphi 7 tables, independently of both this repository and
+  `tools/EasyUO.WearablesGen` does the same for `wearables.pas`'s 771-entry table:
+
+  ```
+  dotnet run --project tools/EasyUO.WearablesGen -- ../EasyUOReforged/uo/wearables.pas
+  ```
+
+  Both generators read tables, not code, and refuse to run when a table's declared `array[0..n]`
+  bounds disagree with the rows they found -- so a source change shows up as a failed generation
+  instead of a quietly shorter table. Each output file records the SHA-256 of the source it came
+  from. The golden fixture remains the gate that proves the client-data generation faithful: it
+  was extracted from the *original* Delphi 7 tables, independently of both this repository and
   the milestone rewrite.
 
 ---
@@ -216,12 +223,12 @@ dotnet test  EasyUO.sln
 | Suite | State |
 |---|---|
 | `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, lock semantics, process memory and PE parsing, layer rules. Green. |
-| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape. Client detection: window-class matching against real windows (including the original's 13-character comparison), the version-resource reader, the poller's discovery/forget diffing, and the selector's out-of-range answers. Client variables: every accessor's "no client" answer, the ordered ignore list and its reset spellings. Tile data: the `.mul` readers (map, statics, patch overrides), Trammel's own files, Ter Mur's block numbering, the width taken from the index size, and the `.uop` fallback -- including the container's own stored hashes checked against the reader's name hash. Engine layer rule. Green. |
+| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape. Client detection: window-class matching against real windows (including the original's 13-character comparison), the version-resource reader, the poller's discovery/forget diffing, and the selector's out-of-range answers. Client variables: every accessor's "no client" answer, the ordered ignore list and its reset spellings. Tile data: the `.mul` readers (map, statics, patch overrides), Trammel's own files, Ter Mur's block numbering, the width taken from the index size, and the `.uop` fallback -- including the container's own stored hashes checked against the reader's name hash. Wearables: every layer boundary and every `GetWearableLayer` family, including the original's type-0 quirk. Engine layer rule. Green. |
 | `EasyUO.Parser.Tests` | `EuoConversion` ported with its Pascal suite (26 cases) plus the parser's headless rule. Green. |
 | `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
 | `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
 
-Last full run: 182 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
+Last full run: 189 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
 runs as part of a normal test run: it is the 220-version comparison against the fixture extracted
 from the original Delphi 7 tables.
 The process-memory tests open a handle to the test process itself and claim fixed low addresses;
