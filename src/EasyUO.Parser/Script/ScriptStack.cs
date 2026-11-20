@@ -48,6 +48,13 @@ namespace EasyUO.Parser.Script
             values.Insert(index, value);
         }
 
+        /// <summary>Removes one entry; used when IF/FOR/WHILE replaces a block's record.</summary>
+        public void Delete(int index)
+        {
+            lines.RemoveAt(index);
+            values.RemoveAt(index);
+        }
+
         public void Clear()
         {
             lines.Clear();

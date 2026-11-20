@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Threading;
 using EasyUO.Common.Collections;
 using EasyUO.Common.Interop;
@@ -62,8 +63,14 @@ namespace EasyUO.Parser.Script
         private readonly List<string> par = new List<string>();
         private readonly List<string> par2 = new List<string>();
         private readonly ParList parList = new ParList();
-        private readonly List<string> nsStack = new List<string>();
+        private readonly List<NameSpaceFrame> nsStack = new List<NameSpaceFrame>();
         private readonly CommandRegistry registry = new CommandRegistry();
+
+        private struct NameSpaceFrame
+        {
+            public string Name;
+            public bool Global;
+        }
 
         private MenuLogic menuLogic = MenuLogic.Menu15;
         private bool menuForced;
@@ -378,6 +385,19 @@ namespace EasyUO.Parser.Script
             registry.Register("Halt", HaltProc);
             registry.Register("Stop", HaltProc);   // the original's synonym
             registry.Register("Set", SetProc);
+            registry.Register("If", IfProc);
+            registry.Register("Else", ElseProc);
+            registry.Register("For", ForProc);
+            registry.Register("While", WhileProc);
+            registry.Register("Until", UntilProc);
+            registry.Register("GoTo", GoToProc);
+            registry.Register("GoSub", GoSubProc);
+            registry.Register("Sub", SubProc);
+            registry.Register("Return", ReturnProc);
+            registry.Register("Call", CallProc);
+            registry.Register("Exit", ExitProc);
+            registry.Register("NameSpace", NameSpaceProc);
+            registry.Register("DeleteVar", DeleteVarProc);
         }
 
         private void PauseProc()
@@ -436,6 +456,446 @@ namespace EasyUO.Parser.Script
             }
 
             SetVar(parList[1].StrU, value);
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Control flow: IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/RETURN and CALL.
+        ////////////////////////////////////////////////////////////////////////////////
+
+        /// <summary>
+        /// IF. The condition is evaluated from word 1; the body is a brace block or the count in
+        /// word 2. A false condition skips it. The original's extended ELSE lookahead then records
+        /// the branch state for the ELSE line, tolerating blank lines but no other line.
+        /// </summary>
+        private void IfProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            int bodyStart = NextLine;
+
+            Eval(1);
+            int skip = (int)ScanForBlock();
+
+            if (skip < 2 && parList.Count > 2 && parList[2].IntValid)
+            {
+                skip = (int)parList[2].Int;
+            }
+
+            ElseFlag = true;
+            if (parList[1].Int != -1)
+            {
+                ElseFlag = false;
+                NextLine += skip;
+            }
+
+            int elseLine = bodyStart + skip - 1;
+
+            while (true)
+            {
+                elseLine++;
+                if (elseLine >= ScrList.Scr.Count)
+                {
+                    return;
+                }
+
+                string command = GetCmd(elseLine);
+                if (command == "ELSE")
+                {
+                    break;
+                }
+
+                if (command.Length != 0)
+                {
+                    return;
+                }
+            }
+
+            SortedSearch.FindSortedPos(
+                ScrList.Info.Keys, IntToStr(elseLine) + " ", out int at);
+
+            if (at < ScrList.Info.Count && ScrList.Info.ObjectAt(at) == (uint)elseLine)
+            {
+                ScrList.Info.Delete(at);
+            }
+
+            ScrList.Info.InsertObject(
+                at,
+                IntToStr(elseLine) + " ELSE " + (ElseFlag ? "TRUE" : "FALSE"),
+                (uint)elseLine);
+        }
+
+        /// <summary>ELSE skips its body when the matching IF chose the true branch.</summary>
+        private void ElseProc()
+        {
+            if (!ElseFlag)
+            {
+                return;
+            }
+
+            int skip = (int)ScanForBlock();
+            if (skip < 2 && parList.Count > 1 && parList[1].IntValid)
+            {
+                skip = (int)parList[1].Int;
+            }
+
+            NextLine += skip;
+        }
+
+        /// <summary>
+        /// FOR stores the loop record on the closing line: the variable is advanced there and the
+        /// line jumps back to the saved body start. A descending loop is the same with '-'.
+        /// </summary>
+        private void ForProc()
+        {
+            if (parList.Count < 4)
+            {
+                return;
+            }
+
+            if (!ScriptWords.IsVar(parList[1].Str))
+            {
+                return;
+            }
+
+            if (!parList[2].IntValid || !parList[3].IntValid)
+            {
+                return;
+            }
+
+            int closing = NextLine - 1 + (int)ScanForBlock();
+            SetVar(parList[1].Str, parList[2].Str);
+
+            string direction = parList[2].Int > parList[3].Int ? "-" : "+";
+
+            SortedSearch.FindSortedPos(
+                ScrList.Info.Keys, IntToStr(closing) + " ", out int at);
+
+            if (at < ScrList.Info.Count && ScrList.Info.ObjectAt(at) == (uint)closing)
+            {
+                ScrList.Info.Delete(at);
+            }
+
+            ScrList.Info.InsertObject(
+                at,
+                IntToStr(closing) + " FOR " + parList[1].Str + " " + parList[3].Str + " "
+                    + direction + " " + IntToStr(NextLine),
+                (uint)closing);
+        }
+
+        /// <summary>
+        /// WHILE: a false condition jumps past the block; a true one records the condition line on
+        /// the closing line, where LineInfo sends execution back for the next test.
+        /// </summary>
+        private void WhileProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            int closing = NextLine - 1 + (int)ScanForBlock();
+
+            Eval(1);
+            if (parList[1].Int != -1)
+            {
+                NextLine = closing + 1;
+                return;
+            }
+
+            SortedSearch.FindSortedPos(
+                ScrList.Info.Keys, IntToStr(closing) + " ", out int at);
+
+            if (at < ScrList.Info.Count && ScrList.Info.ObjectAt(at) == (uint)closing)
+            {
+                ScrList.Info.Delete(at);
+            }
+
+            ScrList.Info.InsertObject(
+                at,
+                IntToStr(closing) + " WHILE " + IntToStr(NextLine - 1),
+                (uint)closing);
+        }
+
+        /// <summary>
+        /// UNTIL: false scans backward to the matching REPEAT and jumps to the line after it; true
+        /// falls through. The backward scan counts nested REPEAT/UNTIL pairs so an inner loop does
+        /// not capture the outer one.
+        /// </summary>
+        private void UntilProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            Eval(1);
+            if (parList[1].Int == -1)
+            {
+                return;
+            }
+
+            int depth = 1;
+            int line = NextLine - 2;
+
+            while (line >= 0)
+            {
+                string command = GetCmd(line);
+
+                if (command == "UNTIL")
+                {
+                    depth++;
+                }
+
+                if (command == "REPEAT")
+                {
+                    depth--;
+                }
+
+                if (depth < 1)
+                {
+                    break;
+                }
+
+                line--;
+            }
+
+            if (line >= 0)
+            {
+                NextLine = line + 1;
+            }
+        }
+
+        /// <summary>
+        /// GOTO searches outward from the current line in both directions, testing the forward
+        /// line before the backward one at each equal distance. A label keeps its colon.
+        /// </summary>
+        private void GoToProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            string label = parList[1].StrU;
+            if (label.Length == 0 || label[label.Length - 1] != ':')
+            {
+                label += ":";
+            }
+
+            int forward = NextLine - 1;
+            int backward = forward;
+
+            while (true)
+            {
+                forward++;
+                backward--;
+
+                bool hasForward = forward < ScrList.Scr.Count;
+                bool hasBackward = backward >= 0;
+
+                if (hasForward && GetCmd(forward) == label)
+                {
+                    NextLine = forward + 1;
+                    return;
+                }
+
+                if (hasBackward && GetCmd(backward) == label)
+                {
+                    NextLine = backward + 1;
+                    return;
+                }
+
+                if (!hasForward && !hasBackward)
+                {
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// GOSUB resolves a SUB name backward from the end, so a duplicate name means the last
+        /// definition. The return line and arguments are recorded before the jump.
+        /// </summary>
+        private void GoSubProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            for (int line = ScrList.Scr.Count - 1; line >= 0; line--)
+            {
+                if (GetCmd(line) != "SUB")
+                {
+                    continue;
+                }
+
+                Parameterize(ScrList.Scr[line], par2);
+                if (par2.Count < 2)
+                {
+                    continue;
+                }
+
+                if (Latin1.AsciiUpper(par2[1]) != parList[1].StrU)
+                {
+                    continue;
+                }
+
+                ScrList.AddSub((uint)NextLine, par2[1]);
+                NextLine = line + 1;
+
+                SetVar("%0", IntToStr(parList.Count - 2));
+                for (int i = 1; i <= parList.Count - 2; i++)
+                {
+                    SetVar("%" + IntToStr(i), parList[i + 1].Str);
+                }
+
+                return;
+            }
+        }
+
+        /// <summary>SUB skips its body; with no brace block, it finds the next RETURN.</summary>
+        private void SubProc()
+        {
+            int skip = (int)ScanForBlock();
+            if (skip > 1)
+            {
+                NextLine += skip;
+                return;
+            }
+
+            for (int line = NextLine; line < ScrList.Scr.Count; line++)
+            {
+                if (GetCmd(line) == "RETURN")
+                {
+                    NextLine = line + 1;
+                    break;
+                }
+            }
+        }
+
+        /// <summary>RETURN pops a GOSUB frame and can return one expression through #Result.</summary>
+        private void ReturnProc()
+        {
+            if (ScrList.SubLevel < 1)
+            {
+                return;
+            }
+
+            NextLine = (int)ScrList.DelSub();
+
+            Result = "N/A";
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            Eval(1);
+            Result = parList[1].Str;
+        }
+
+        /// <summary>
+        /// CALL loads another script file into a new frame. The name resolves like GOSUB/PATH
+        /// names: relative to #CurPath, then with .txt and .euo.
+        /// </summary>
+        private void CallProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            string path = ResolveCallFile(parList[1].Str);
+            if (path.Length == 0)
+            {
+                return;
+            }
+
+            ScrList.AddCall((uint)NextLine, path);
+            ScrList.Scr.Clear();
+
+            foreach (string line in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                ScrList.Scr.Add(Latin1.FromUtf8Text(line));
+            }
+
+            NextLine = 0;
+
+            SetVar("%0", IntToStr(parList.Count - 2));
+            for (int i = 1; i <= parList.Count - 2; i++)
+            {
+                SetVar("%" + IntToStr(i), parList[i + 1].Str);
+            }
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Variables: namespaces and DELETEVAR.
+        ////////////////////////////////////////////////////////////////////////////////
+
+        private void NameSpaceProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "PUSH")
+            {
+                NameSpaceFrame frame = new NameSpaceFrame();
+                frame.Name = vars.NSName;
+                frame.Global = vars.NSType == NSType.Global;
+                nsStack.Add(frame);
+            }
+
+            if (parList[1].StrU == "POP" && nsStack.Count > 0)
+            {
+                NameSpaceFrame frame = nsStack[nsStack.Count - 1];
+                vars.NSName = frame.Name;
+                vars.NSType = frame.Global ? NSType.Global : NSType.Local;
+                nsStack.RemoveAt(nsStack.Count - 1);
+            }
+
+            if (parList[1].StrU == "CLEAR")
+            {
+                if (vars.NSType == NSType.Global)
+                {
+                    vars.NSGlobal.DelVars("!" + vars.NSName + "~", false);
+                }
+                else
+                {
+                    vars.NSLocal.DelVars("!" + vars.NSName + "~", false);
+                }
+            }
+
+            if (parList.Count < 3)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "LOCAL" && ScriptWords.IsVar("%" + parList[2].StrU))
+            {
+                vars.NSName = parList[2].StrU;
+                vars.NSType = NSType.Local;
+            }
+
+            if (parList[1].StrU == "GLOBAL" && ScriptWords.IsVar("%" + parList[2].StrU))
+            {
+                vars.NSName = parList[2].StrU;
+                vars.NSType = NSType.Global;
+            }
+        }
+
+        private void DeleteVarProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            vars.UserVars.DelVars("%" + parList[1].StrU, true);
         }
 
         /// <summary>
