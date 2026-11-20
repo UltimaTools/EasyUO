@@ -60,10 +60,21 @@ namespace EasyUO.Menu.Tests
         [Explicit("The remaining 1.6 report differences are recorded as the next MENU slice.")]
         public void The_pending_probe_reports_are_compared_when_run_explicitly()
         {
+            List<string> errors = new List<string>();
+
             foreach (string probe in PendingProbes)
             {
-                RunProbe(probe);
+                try
+                {
+                    RunProbe(probe);
+                }
+                catch (AssertionException error)
+                {
+                    errors.Add(probe + ": " + error.Message);
+                }
             }
+
+            Assert.That(errors, Is.Empty, string.Join(Environment.NewLine + Environment.NewLine, errors));
         }
 
         private static void RunProbe(string probe)
