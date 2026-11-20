@@ -13,12 +13,7 @@ namespace EasyUO.Updater
         private static void Main()
         {
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form
-            {
-                Text = "EUO Updater",
-                Width = 700,
-                Height = 500,
-            });
+            Application.Run(new MainForm());
         }
     }
 }
