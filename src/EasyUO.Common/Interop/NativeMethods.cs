@@ -180,5 +180,176 @@ namespace EasyUO.Common.Interop
         [DllImport("version.dll", EntryPoint = "VerQueryValueA", CharSet = CharSet.Ansi, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool VerQueryValue(IntPtr block, string subBlock, out IntPtr buffer, out uint length);
+
+        // The window messages and virtual keys the command layer posts. The values are Win32's,
+        // spelled out here rather than pulled from a UI framework so the engine stays UI-free.
+
+        public const uint WM_CLOSE = 0x0010;
+        public const uint WM_KEYDOWN = 0x0100;
+        public const uint WM_CHAR = 0x0102;
+        public const uint WM_LBUTTONDOWN = 0x0201;
+        public const uint WM_RBUTTONDOWN = 0x0204;
+
+        public const int SW_SHOW = 5;
+        public const uint KEYEVENTF_KEYUP = 0x0002;
+
+        public const int VK_BACK = 0x08;
+        public const int VK_TAB = 0x09;
+        public const int VK_RETURN = 0x0D;
+        public const int VK_SHIFT = 0x10;
+        public const int VK_CONTROL = 0x11;
+        public const int VK_MENU = 0x12;
+        public const int VK_PAUSE = 0x13;
+        public const int VK_CAPITAL = 0x14;
+        public const int VK_ESCAPE = 0x1B;
+        public const int VK_SPACE = 0x20;
+        public const int VK_PRIOR = 0x21;
+        public const int VK_NEXT = 0x22;
+        public const int VK_END = 0x23;
+        public const int VK_HOME = 0x24;
+        public const int VK_LEFT = 0x25;
+        public const int VK_UP = 0x26;
+        public const int VK_RIGHT = 0x27;
+        public const int VK_DOWN = 0x28;
+        public const int VK_SNAPSHOT = 0x2C;
+        public const int VK_INSERT = 0x2D;
+        public const int VK_DELETE = 0x2E;
+        public const int VK_F1 = 0x70;
+        public const int VK_F10 = 0x79;
+        public const int VK_F11 = 0x7A;
+        public const int VK_F12 = 0x7B;
+        public const int VK_NUMLOCK = 0x90;
+        public const int VK_SCROLL = 0x91;
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern IntPtr GetDC(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [DllImport("gdi32.dll", SetLastError = true)]
+        public static extern uint GetPixel(IntPtr hDC, int x, int y);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetCursorPos(int x, int y);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ClientToScreen(IntPtr hWnd, ref Point point);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ShowWindow(IntPtr hWnd, int command);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern short GetAsyncKeyState(int virtualKey);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern void keybd_event(int virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+
+        /// <summary><c>STARTUPINFO</c>, the parts <see cref="CreateProcessSuspended"/> sets.</summary>
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct StartupInfo
+        {
+            public int cb;
+            public string lpReserved;
+            public string lpDesktop;
+            public string lpTitle;
+            public int dwX;
+            public int dwY;
+            public int dwXSize;
+            public int dwYSize;
+            public int dwXCountChars;
+            public int dwYCountChars;
+            public int dwFillAttribute;
+            public int dwFlags;
+            public short wShowWindow;
+            public short cbReserved2;
+            public IntPtr lpReserved2;
+            public IntPtr hStdInput;
+            public IntPtr hStdOutput;
+            public IntPtr hStdError;
+        }
+
+        /// <summary><c>PROCESS_INFORMATION</c>.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ProcessInformation
+        {
+            public IntPtr hProcess;
+            public IntPtr hThread;
+            public int dwProcessId;
+            public int dwThreadId;
+        }
+
+        public const uint STARTF_USESHOWWINDOW = 0x00000001;
+        public const uint CREATE_SUSPENDED = 0x00000004;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CreateProcess(
+            string applicationName,
+            string commandLine,
+            IntPtr processAttributes,
+            IntPtr threadAttributes,
+            [MarshalAs(UnmanagedType.Bool)] bool inheritHandles,
+            uint creationFlags,
+            IntPtr environment,
+            string currentDirectory,
+            ref StartupInfo startupInfo,
+            out ProcessInformation processInformation);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern uint ResumeThread(IntPtr thread);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern IntPtr VirtualAllocEx(
+            IntPtr process, IntPtr address, UIntPtr size, uint allocationType, uint protect);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool VirtualFreeEx(IntPtr process, IntPtr address, UIntPtr size, uint freeType);
+
+        /// <summary>
+        /// Starts <paramref name="path"/> suspended, in its own folder, shown normally -- the shape
+        /// <c>OpenClient</c> needs to patch the process before it runs.
+        /// </summary>
+        public static bool CreateProcessSuspended(
+            string path, string directory, out IntPtr process, out IntPtr thread, out uint processId)
+        {
+            StartupInfo startup = new StartupInfo();
+            startup.cb = Marshal.SizeOf(typeof(StartupInfo));
+            startup.dwFlags = (int)STARTF_USESHOWWINDOW;
+            startup.wShowWindow = SW_SHOW;
+
+            ProcessInformation information;
+            bool started = CreateProcess(
+                path,
+                null,
+                IntPtr.Zero,
+                IntPtr.Zero,
+                false,
+                CREATE_SUSPENDED,
+                IntPtr.Zero,
+                directory,
+                ref startup,
+                out information);
+
+            process = information.hProcess;
+            thread = information.hThread;
+            processId = (uint)information.dwProcessId;
+            return started;
+        }
     }
 }

@@ -25,8 +25,8 @@
       uoscanver.pas  -> Client/ClientVersionScanner.cs
       uoselector.pas -> Client/ClientSelector.cs, Client/ClientPoller.cs
       uovariables.pas-> Client/ClientVariables.cs
-      uocommands.pas -> Client/ClientCommands.cs, ItemScanner.cs, JournalReader.cs,
-                        ShopReader.cs, BuffBar.cs
+      uocommands.pas -> Client/ClientCommands.cs, ClientMemory.cs, ItemScanner.cs,
+                        JournalReader.cs, ShopReader.cs, BuffBar.cs, Cliloc.cs, Skills.cs
       uoevents.pas   -> Client/ClientEvents.cs, Client/CodeCaves.cs
       tiles.pas      -> World/TileData.cs
       uopfile.pas    -> World/UopFile.cs
