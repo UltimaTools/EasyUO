@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
+using EasyUO.Common.Text;
 
 namespace EasyUO.Common.Interop
 {
@@ -125,6 +126,34 @@ namespace EasyUO.Common.Interop
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetWindowText(IntPtr window, byte[] text);
 
+        /// <summary>
+        /// A window title as a byte string, read through <paramref name="maxCount"/> bytes.
+        ///
+        /// The buffer is zeroed before the call, so a title that cannot be read (an invalid
+        /// handle, or a window owned by a more privileged process) answers the empty string
+        /// rather than whatever the stack held -- the same choice <c>ClientVariables</c> makes
+        /// for <c>#CLITITLE</c>.
+        /// </summary>
+        public static string GetWindowTextString(IntPtr window, int maxCount)
+        {
+            byte[] buffer = new byte[maxCount];
+            GetWindowText(window, buffer, maxCount);
+            return Latin1.FromZString(buffer);
+        }
+
+        /// <summary>
+        /// <c>SetWindowTextA</c> for a byte string. The text is NUL-terminated; an embedded NUL
+        /// therefore truncates the title exactly as the original's <c>PChar</c> argument did.
+        /// </summary>
+        public static void SetWindowTextString(IntPtr window, string text)
+        {
+            byte[] bytes = Latin1.ToBytes(text ?? string.Empty);
+            byte[] terminated = new byte[bytes.Length + 1];
+            Array.Copy(bytes, terminated, bytes.Length);
+
+            SetWindowText(window, terminated);
+        }
+
         /// <summary>A screen point, as <c>GetCursorPos</c> fills it and <c>ScreenToClient</c> maps it.</summary>
         [StructLayout(LayoutKind.Sequential)]
         public struct Point
@@ -190,6 +219,7 @@ namespace EasyUO.Common.Interop
         public const uint WM_LBUTTONDOWN = 0x0201;
         public const uint WM_RBUTTONDOWN = 0x0204;
 
+        public const int SW_HIDE = 0;
         public const int SW_SHOW = 5;
         public const uint KEYEVENTF_KEYUP = 0x0002;
 
@@ -237,6 +267,24 @@ namespace EasyUO.Common.Interop
         [DllImport("gdi32.dll", SetLastError = true)]
         public static extern uint GetPixel(IntPtr hDC, int x, int y);
 
+        /// <summary>
+        /// One pixel of a window, through its display DC. The DC is always released, including
+        /// when <c>GetDC</c> failed and the pixel call is therefore a call on a null DC -- the
+        /// original released it in the same place.
+        /// </summary>
+        public static uint GetPixelAt(IntPtr window, uint x, uint y)
+        {
+            IntPtr dc = GetDC(window);
+            try
+            {
+                return GetPixel(dc, (int)x, (int)y);
+            }
+            finally
+            {
+                ReleaseDC(window, dc);
+            }
+        }
+
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool SetCursorPos(int x, int y);
@@ -258,6 +306,135 @@ namespace EasyUO.Common.Interop
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern void keybd_event(int virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Windows: the OS commands (display, execute, sound, shutdown)
+        ////////////////////////////////////////////////////////////////////////////////
+
+        public const uint SEE_MASK_NOCLOSEPROCESS = 0x00000040;
+        public const uint SEE_MASK_DOENVSUBST = 0x00000200;
+
+        /// <summary><c>WAIT_FAILED</c>, the only <c>WaitForSingleObject</c> answer EXECUTE treats as failure.</summary>
+        public const uint WAIT_FAILED = 0xFFFFFFFF;
+
+        public const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+        public const uint TOKEN_QUERY = 0x0008;
+        public const uint SE_PRIVILEGE_ENABLED = 0x00000002;
+
+        public const uint EWX_FORCE = 0x00000004;
+        public const uint EWX_POWEROFF = 0x00000008;
+        public const uint EWX_SHUTDOWN = 0x00000001;
+
+        public const uint MB_OK = 0x00000000;
+        public const uint MB_OKCANCEL = 0x00000001;
+        public const uint MB_YESNO = 0x00000004;
+        public const uint MB_YESNOCANCEL = 0x00000003;
+        public const uint MB_SETFOREGROUND = 0x00010000;
+
+        public const int IDOK = 1;
+        public const int IDYES = 6;
+        public const int IDNO = 7;
+
+        public const uint SND_ASYNC = 0x0001;
+        public const uint SND_NODEFAULT = 0x0002;
+        public const uint SND_NOSTOP = 0x0010;
+
+        /// <summary>
+        /// <c>SHELLEXECUTEINFOA</c>. Pointer-sized fields are <see cref="IntPtr"/>: the x64
+        /// layout matters, because <c>cbSize</c> is what tells the shell which structure it was
+        /// handed. The strings are pointers to the caller's own NUL-terminated byte buffers, not
+        /// marshalled <c>string</c>s, so EXECUTE does not quietly re-encode a Latin-1 path.
+        /// </summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ShellExecuteInfoA
+        {
+            public uint cbSize;
+            public uint fMask;
+            public IntPtr hwnd;
+            public IntPtr lpVerb;
+            public IntPtr lpFile;
+            public IntPtr lpParameters;
+            public IntPtr lpDirectory;
+            public int nShow;
+            public IntPtr hInstApp;
+            public IntPtr lpIDList;
+            public IntPtr lpClass;
+            public IntPtr hkeyClass;
+            public uint dwHotKey;
+            public IntPtr hIcon;
+            public IntPtr hProcess;
+        }
+
+        [DllImport("shell32.dll", EntryPoint = "ShellExecuteExA", CharSet = CharSet.Ansi, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ShellExecuteEx(ref ShellExecuteInfoA info);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+
+        [DllImport("kernel32.dll")]
+        public static extern IntPtr GetCurrentProcess();
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool OpenProcessToken(
+            IntPtr process, uint desiredAccess, out IntPtr token);
+
+        /// <summary>
+        /// A locally unique identifier. It is two 32-bit halves, not an <c>Int64</c>: the Pascal
+        /// declaration stores them in an <c>Int64</c>, but the Win32 structure's alignment is
+        /// 4 bytes and a C# <c>long</c> field would make <c>TOKEN_PRIVILEGES</c> the wrong size.
+        /// </summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Luid
+        {
+            public uint LowPart;
+            public int HighPart;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct LuidAndAttributes
+        {
+            public Luid Luid;
+            public uint Attributes;
+        }
+
+        /// <summary><c>TOKEN_PRIVILEGES</c> with room for the one privilege SHUTDOWN enables.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        public struct TokenPrivileges
+        {
+            public uint PrivilegeCount;
+            public LuidAndAttributes Privileges;
+        }
+
+        [DllImport("advapi32.dll", EntryPoint = "LookupPrivilegeValueA", CharSet = CharSet.Ansi, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool LookupPrivilegeValue(string systemName, string name, out Luid luid);
+
+        [DllImport("advapi32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool AdjustTokenPrivileges(
+            IntPtr token,
+            [MarshalAs(UnmanagedType.Bool)] bool disableAllPrivileges,
+            ref TokenPrivileges newState,
+            uint bufferLength,
+            IntPtr previousState,
+            IntPtr returnLength);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool ExitWindowsEx(uint flags, uint reason);
+
+        [DllImport("user32.dll", EntryPoint = "MessageBoxA", CharSet = CharSet.Ansi, SetLastError = true)]
+        public static extern int MessageBox(IntPtr window, IntPtr text, string caption, uint type);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool MessageBeep(uint type);
+
+        [DllImport("winmm.dll", EntryPoint = "sndPlaySoundA", CharSet = CharSet.Ansi, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool SndPlaySound(IntPtr sound, uint flags);
 
         /// <summary><c>STARTUPINFO</c>, the parts <see cref="CreateProcessSuspended"/> sets.</summary>
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

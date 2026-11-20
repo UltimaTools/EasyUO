@@ -1110,19 +1110,14 @@ namespace EasyUO.Engine.Client
             SkillLock = Memory.ReadU8(cst.SKILLLOCK + (uint)code);
         }
 
-        /// <summary>The pixel of the client window at (x, y), as the screen DC gives it.</summary>
+        /// <summary>
+        /// The pixel of the client window at (x, y), as the screen DC gives it. The shared
+        /// helper is the same one <c>TStdCmd.GetPix</c> uses, which is what the Pascal routine
+        /// duplicated.
+        /// </summary>
         public uint GetPix(uint x, uint y)
         {
-            IntPtr window = NativeMethods.ToHandle(selector.HWnd);
-            IntPtr dc = NativeMethods.GetDC(window);
-            try
-            {
-                return NativeMethods.GetPixel(dc, (int)x, (int)y);
-            }
-            finally
-            {
-                NativeMethods.ReleaseDC(window, dc);
-            }
+            return NativeMethods.GetPixelAt(NativeMethods.ToHandle(selector.HWnd), x, y);
         }
 
         /// <summary>Posts each character of <paramref name="text"/> to the client window.</summary>
@@ -1354,59 +1349,14 @@ namespace EasyUO.Engine.Client
             }
         }
 
-        /// <summary>The virtual-key code of a key name, 0 when it is not one.</summary>
+        /// <summary>
+        /// The virtual-key code of a key name, 0 when it is not one. The table lives in
+        /// <see cref="VirtualKeys"/> because <c>TStdCmd.GetVK</c> was byte-identical to this
+        /// routine; the port keeps one copy rather than a third.
+        /// </summary>
         public static uint GetVK(string key)
         {
-            string[] names =
-            {
-                "F10", "F11", "F12", "ESC", "BACK", "TAB", "ENTER", "PAUSE", "CAPSLOCK", "SPACE",
-                "PGUP", "PGDN", "END", "HOME", "LEFT", "RIGHT", "UP", "DOWN", "PRNSCR", "INSERT",
-                "DELETE", "NUMLOCK", "SCROLLLOCK",
-            };
-
-            uint[] codes =
-            {
-                NativeMethods.VK_F10, NativeMethods.VK_F11, NativeMethods.VK_F12,
-                NativeMethods.VK_ESCAPE, NativeMethods.VK_BACK, NativeMethods.VK_TAB,
-                NativeMethods.VK_RETURN, NativeMethods.VK_PAUSE, NativeMethods.VK_CAPITAL,
-                NativeMethods.VK_SPACE, NativeMethods.VK_PRIOR, NativeMethods.VK_NEXT,
-                NativeMethods.VK_END, NativeMethods.VK_HOME, NativeMethods.VK_LEFT,
-                NativeMethods.VK_RIGHT, NativeMethods.VK_UP, NativeMethods.VK_DOWN,
-                NativeMethods.VK_SNAPSHOT, NativeMethods.VK_INSERT, NativeMethods.VK_DELETE,
-                NativeMethods.VK_NUMLOCK, NativeMethods.VK_SCROLL,
-            };
-
-            key = (key ?? string.Empty).ToUpperInvariant();
-
-            uint result = 0;
-            if (key.Length == 1)
-            {
-                if ((key[0] >= 'A' && key[0] <= 'Z') || (key[0] >= '0' && key[0] <= '9'))
-                {
-                    result = key[0];
-                }
-            }
-
-            if (key.Length == 2)
-            {
-                if (key[0] == 'F' && key[1] >= '1' && key[1] <= '9')
-                {
-                    result = NativeMethods.VK_F1 + (uint)(key[1] - '1');
-                }
-            }
-
-            if (result == 0)
-            {
-                for (int i = 0; i < names.Length; i++)
-                {
-                    if (key == names[i])
-                    {
-                        result = codes[i];
-                    }
-                }
-            }
-
-            return result;
+            return VirtualKeys.FromName(key);
         }
 
         /// <summary>

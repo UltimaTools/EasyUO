@@ -1318,18 +1318,13 @@ namespace EasyUO.Engine.Client
         {
             get
             {
-                byte[] buffer = new byte[65536];
-                NativeMethods.GetWindowText(NativeMethods.ToHandle(selector.HWnd), buffer, buffer.Length);
-
-                return Latin1.FromZString(buffer);
+                return NativeMethods.GetWindowTextString(
+                    NativeMethods.ToHandle(selector.HWnd), 65536);
             }
             set
             {
-                byte[] text = Latin1.ToBytes(value ?? "");
-                byte[] terminated = new byte[text.Length + 1];
-                Array.Copy(text, terminated, text.Length);
-
-                NativeMethods.SetWindowText(NativeMethods.ToHandle(selector.HWnd), terminated);
+                NativeMethods.SetWindowTextString(
+                    NativeMethods.ToHandle(selector.HWnd), value);
             }
         }
 
