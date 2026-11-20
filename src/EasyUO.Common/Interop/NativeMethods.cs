@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace EasyUO.Common.Interop
 {
@@ -70,10 +71,78 @@ namespace EasyUO.Common.Interop
             return (IntPtr)(nint)handle;
         }
 
+        /// <summary>
+        /// The reverse: a handle the API returned, as the <see cref="uint"/> the Pascal code (and
+        /// therefore this port) passes around. Windows guarantees every handle value fits in 32
+        /// bits, so nothing is lost. A module handle -- <see cref="LoadLibrary"/>'s answer, which
+        /// is a base address in this process -- is the one kind that does not, and is kept as an
+        /// <see cref="IntPtr"/> here.
+        /// </summary>
+        public static uint ToHandleValue(IntPtr handle)
+        {
+            return (uint)handle.ToInt64();
+        }
+
         /// <summary>A 32-bit target address as a base pointer.</summary>
         public static IntPtr ToAddress(uint address)
         {
             return (IntPtr)(nint)address;
         }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Windows: which windows exist (the client picker's list)
+        ////////////////////////////////////////////////////////////////////////////////
+
+        /// <summary><c>ERROR_ACCESS_DENIED</c>: the client runs with more privilege than we do.</summary>
+        public const uint ERROR_ACCESS_DENIED = 5;
+
+        /// <summary>The <c>EnumWindows</c> callback shape; <see cref="EnumWindowsProc"/> returns true to continue.</summary>
+        public delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+        [DllImport("user32.dll", EntryPoint = "GetClassNameA", CharSet = CharSet.Ansi, SetLastError = true)]
+        public static extern int GetClassName(IntPtr window, StringBuilder className, int maxCount);
+
+        /// <summary>
+        /// <c>GetWindowTextA</c> into a byte buffer: a window title is arbitrary client text, and
+        /// the engine's strings are one char per byte, so it is read as bytes and never through an
+        /// ANSI-to-UTF-16 conversion (see PORTING.md §3).
+        /// </summary>
+        [DllImport("user32.dll", EntryPoint = "GetWindowTextA", SetLastError = true)]
+        public static extern int GetWindowText(IntPtr window, byte[] text, int maxCount);
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Windows: where a client's exe is, and what version its resource block says
+        ////////////////////////////////////////////////////////////////////////////////
+
+        /// <summary>
+        /// <c>GetModuleFileNameExA</c>. The ANSI entry point on purpose: the original loaded exactly
+        /// that symbol, and the port compares its answer with the byte strings the rest of the
+        /// engine builds.
+        /// </summary>
+        [DllImport("psapi.dll", EntryPoint = "GetModuleFileNameExA", CharSet = CharSet.Ansi, SetLastError = true)]
+        public static extern uint GetModuleFileNameEx(IntPtr process, IntPtr module, StringBuilder fileName, uint size);
+
+        [DllImport("version.dll", EntryPoint = "GetFileVersionInfoSizeA", CharSet = CharSet.Ansi, SetLastError = true)]
+        public static extern uint GetFileVersionInfoSize(string fileName, out uint handle);
+
+        [DllImport("version.dll", EntryPoint = "GetFileVersionInfoA", CharSet = CharSet.Ansi, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetFileVersionInfo(string fileName, uint handle, uint length, byte[] data);
+
+        /// <summary>
+        /// <c>VerQueryValueA</c>. The returned pointer points <b>into</b> <paramref name="block"/>,
+        /// so the caller must keep that block pinned while it reads -- see
+        /// <c>ClientVersionScanner</c>.
+        /// </summary>
+        [DllImport("version.dll", EntryPoint = "VerQueryValueA", CharSet = CharSet.Ansi, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool VerQueryValue(IntPtr block, string subBlock, out IntPtr buffer, out uint length);
     }
 }

@@ -9,6 +9,15 @@
   </ItemGroup>
 
   <!--
+    The tests reach a few internal pieces on purpose: the generated tables' shapes, the
+    generated constant enumeration, and the pieces the engine splits out for testability
+    (a PE header parser, a version-resource reader) rather than making them public API.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="EasyUO.Engine.Tests" />
+  </ItemGroup>
+
+  <!--
     Port of the Pascal `uo/` package (uoengine.lpk), minus the stack-based
     external API (stack/tables/uowrap/uodef), which lives in EasyUO.UoDll.
 

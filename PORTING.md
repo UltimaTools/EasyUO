@@ -165,6 +165,8 @@ supposed to be identical.
 | 3 | `uo.dll` handles are dictionary ids rather than host pointers. | A GC may move objects; the ABI only promises an opaque handle. | Only if a caller inspects handle values, which the API never documented. |
 | 4 | Non-Latin-1 characters in journal/system text are lost at the same place as before, then displayed as `U+FFFD`. | Inherited: `#Journal` is built from the low byte of each UTF-16 char (`uocommands.pas`), so `é` is already a bare `0xE9` before display, and a bare `0xE9` is not valid UTF-8. The Pascal build showed a replacement glyph for the same reason. | Same as the Pascal build; fixing it would change script-visible `#Journal` text. |
 | 5 | `TCstDB`'s getter functions are read-only properties with the original names; the generated constant enumeration and its rows keep the original UPPER-CASE identifiers. | These names are an external identity: they are the golden fixture's keys, the row names in the generated tables, and the handle by which a value is traced between the two codebases. C# casing would make that trace a lookup table in the reader's head, and a mistyped constant is the one error this port must not make. | Source-level only; no script or user sees these names, and behaviour is unchanged. |
+| 6 | Releasing a `ClientSelector` closes the client's process handle. | The Pascal `TUOSel.Free` did not, so every closed script tab leaked one handle until the process ended. Nothing can observe the closed handle: the handle is only ever read through the same object, and reading a freed object was undefined before. | No. |
+| 7 | The client poller and its window/version lists are one `ClientPoller` instance instead of unit globals; the thread is a background thread and is signalled rather than killed. | The Pascal unit's globals existed because a unit has no object; the sharing they provided (one list for every script tab) is a property of this type, and making it explicit is what removes the `DllMain`-unsafe shutdown. `TerminateThread` was chosen there to avoid waiting under the loader lock; a background thread never needs to be waited for at all. | No: same poll cadence, same one-scan-per-new-client behaviour, same shutdown without a wait. |
 ---
 
 ## 7. Inherited limitations (not deviations)
@@ -183,6 +185,10 @@ so nobody "fixes" them by accident.
 - **Symbol-font remapping falls back to byte-as-codepoint** for strings that are not valid
   UTF-8 (`EuoMenuCommon.RemapForSymbolFont`). The port keeps both paths, including the
   fallback, because menu captions are byte strings too.
+- **A client is recognised by the first 13 characters of its window class.** The class name is
+  read into a 14-character buffer (`GetClassName(Wnd, @Buf, 14)`), and "Ultima Online" is exactly
+  13 characters long, so the comparison can never see the end of a longer class name. Harmless in
+  practice -- no real window has that prefix -- and preserved rather than widened.
 
 ---
 
@@ -209,16 +215,18 @@ dotnet test  EasyUO.sln
 | Suite | State |
 |---|---|
 | `EasyUO.Common.Tests` | String rules, Pascal string primitives, number formatting and parsing, VCL colours, sorted search, lock semantics, process memory and PE parsing, layer rules. Green. |
-| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape, engine layer rule. Green. |
+| `EasyUO.Engine.Tests` | Client data table: the 220-version golden parity (every field of every version), the resolving quirks of `CstDb.Update`, the floor lookup and support gate, version-key normalization, fixture shape. Client detection: window-class matching against real windows (including the original's 13-character comparison), the version-resource reader, the poller's discovery/forget diffing, and the selector's out-of-range answers. Engine layer rule. Green. |
 | `EasyUO.Parser.Tests` | `EuoConversion` ported with its Pascal suite (26 cases) plus the parser's headless rule. Green. |
 | `EasyUO.Menu.Tests` | MENU 1.6 recording fixture integrity (23 probes, recorded from EasyUO 1.6 build 8921e689…). Green; the replay arrives with M3. |
 | `EasyUO.App.Tests` | UI-thread marshalling round trip and product naming. Green. |
 
-Last full run: 141 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
+Last full run: 155 passed, 0 failed, 0 skipped. The client-data parity test -- the M1 gate --
 runs as part of a normal test run: it is the 220-version comparison against the fixture extracted
 from the original Delphi 7 tables.
 The process-memory tests open a handle to the test process itself and claim fixed low addresses;
-where the OS refuses, they skip with an explicit reason rather than failing.
+where the OS refuses, they skip with an explicit reason rather than failing. The client-detection
+tests create their own invisible windows, so they need no UO client; what still needs one -- the
+two version fingerprints and a real attach -- is exercised live.
 
 ---
 
