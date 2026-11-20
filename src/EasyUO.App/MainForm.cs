@@ -238,6 +238,14 @@ namespace EasyUO.App
             {
                 document.EnsureExecutor();
 
+                // Pick the first running client before the script starts. The Pascal app had a
+                // picker; this shell currently has one client slot and takes the first one.
+                if (document.Executor.Parser.UOSel.Nr == 0
+                    && document.Executor.Parser.UOSel.Cnt > 0)
+                {
+                    document.Executor.Parser.UOSel.SelectClient(1);
+                }
+
                 // LoadScript only takes effect once the worker has made its first pause.
                 long start = Environment.TickCount64;
                 while (!document.Executor.Paused

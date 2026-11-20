@@ -1,0 +1,58 @@
+# Live-client verification
+
+The headless suite covers the engine, parser, interpreter and most MENU reports. This checklist
+is for the parts that only a real Ultima Online client can exercise.
+
+## Build
+
+```powershell
+dotnet build EasyUO.sln -c Release
+powershell -ExecutionPolicy Bypass -File tools/publish-release.ps1
+```
+
+The published folder is `artifacts/publish-live`:
+
+- `EasyUO.exe`
+- `EUOMenuDesigner.exe`
+- `EUOUpdtr.exe`
+
+`uo.dll` is not in that folder yet. The managed `EasyUO.UoDll` project is not a native library;
+the NativeAOT export surface is still to come, so an external caller cannot load it yet.
+
+Both the .NET 10 x64 desktop runtime and a running 32-bit UO client are required. The app selects
+the first running client when a script starts.
+
+## EasyUO.exe
+
+1. Start the UO client and log a character in.
+2. Start `EasyUO.exe`, open a script, press **Run**.
+3. Confirm a plain script works: `SET`, `MSG`, `KEY`, item scans, journal reads.
+4. Check the variable list while it runs; `#CharPosX`/`#CharName`/`#FindID` should be live.
+5. Try a MENU 1.5 script and a MENU 1.6 script; check the window, buttons, edits, combos and
+   `#MenuButton`/`#MenuRes`.
+6. Try `PATH FIND`, `PATH GO`, `PATH CHECK`; the world model comes from the client folder.
+7. Try `SQL OPEN :memory:` and a query; this needs `winsqlite3.dll`, which Windows 10/11 has.
+8. Press **Stop** during a `WAITFOR`, a `PATH WALK` and a SQL query; each should end promptly.
+9. Check **Pause**, **Step Into** and a breakpoint.
+
+## EUOMenuDesigner.exe
+
+1. Open a MENU script and press **Preview**.
+2. Confirm the 1.6 window and controls appear.
+3. **Close windows** should dispose them; opening another preview should start clean.
+
+## EUOUpdtr.exe
+
+1. Start a client.
+2. Paste scan strings in the left pane, press **Start**, and compare the addresses in the right pane
+   with the Pascal updater's output.
+3. If the client runs elevated, the one-time access warning should appear.
+
+## Known gaps to watch for
+
+- MENU 1.6 has ten exact report probes green; nine report probes and the geometry/pixel replay are
+  still open. Focus first on the common controls and scripts, not every 1.6 edge case.
+- The app is a functional editor, not the finished Pascal main window: syntax highlighting, find,
+  completion and settings are missing.
+- The designer has text editing and live preview, not the canvas or inspector.
+- The updater has the scanner but not a save/compare workflow.

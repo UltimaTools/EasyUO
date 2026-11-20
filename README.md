@@ -70,6 +70,8 @@ produce are committed.
 - [`docs/architecture.md`](docs/architecture.md) — the layers and why they are shaped
   that way.
 - [`docs/pathfinding.md`](docs/pathfinding.md) — the pathfinder's design record.
+- [`docs/live-testing.md`](docs/live-testing.md) — what to exercise against a real UO client and
+  what is still known to be partial.
 
 Both documents were written for the Pascal build and still apply; they name Pascal
 units, and `PORTING.md` maps those names to the C# projects.
