@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using EasyUO.Common.Collections;
@@ -451,6 +452,9 @@ namespace EasyUO.Parser.Script
             registry.Register("ScanJournal", ScanJournalProc, true);
             registry.Register("FindJournal", FindJournalProc, true);
             registry.Register("DeleteJournal", DeleteJournalProc, true);
+            registry.Register("Event", EventProc, true);
+            registry.Register("ExEvent", ExEventProc, true);
+            registry.Register("Send", SendProc);
         }
 
         private void PauseProc()
@@ -844,6 +848,306 @@ namespace EasyUO.Parser.Script
         private void SoundProc()
         {
             stdCommands.SoundProc(GetParStr(1));
+        }
+
+        /// <summary>
+        /// SEND HTTPPOST[port] &lt;server&gt; &lt;path&gt; &lt;data&gt;. The Pascal request ran on a
+        /// helper thread and the interpreter polled its Stat; the port's poster is synchronous,
+        /// so the script is blocked for the same time and then reads the same bytes.
+        ///
+        /// A non-empty response body becomes a CALL frame named "send", so the script can read
+        /// the server's answer as script lines.
+        /// </summary>
+        private void SendProc()
+        {
+            if (parList.Count < 4)
+            {
+                return;
+            }
+
+            int at = ByteString.Pos("HTTPPOST", parList[1].StrU);
+            if (at < 1)
+            {
+                return;
+            }
+
+            uint port = EuoConversion.SToCDef(ByteString.Copy(parList[1].Str, at + 8, 9), 80);
+
+            comm.Post(parList[2].Str, parList[3].Str, GetParStr(4), unchecked((ushort)port));
+
+            if (parList[1].StrU.Substring(0, at - 1) == "DEBUG")
+            {
+                MessageBox(comm.SentHeader, "Send - Outgoing Packet");
+                MessageBox(comm.StrRes, "Send - Incoming Packet");
+            }
+
+            comm.CropHeader();
+            if (comm.StrRes.Length == 0)
+            {
+                return;
+            }
+
+            ScrList.AddCall((uint)NextLine, "send");
+            ScrList.Scr.Clear();
+
+            foreach (string line in comm.StrRes.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None))
+            {
+                ScrList.Scr.Add(line);
+            }
+
+            NextLine = 0;
+        }
+
+        private static void MessageBox(string text, string caption)
+        {
+            byte[] bytes = Latin1.ToBytes(text ?? string.Empty);
+            IntPtr buffer = Marshal.AllocHGlobal(bytes.Length + 1);
+
+            try
+            {
+                Marshal.Copy(bytes, 0, buffer, bytes.Length);
+                Marshal.WriteByte(buffer, bytes.Length, 0);
+                NativeMethods.MessageBox(IntPtr.Zero, buffer, caption, 0);
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+
+        private void EventProc()
+        {
+            if (parList.Count < 3)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "PROPERTY")
+            {
+                EventObj.EvProperty(EuoConversion.Sys26ToCard(parList[2].Str));
+            }
+
+            if (parList[1].StrU == "DRAG")
+            {
+                EventObj.Drag(EuoConversion.Sys26ToCard(parList[2].Str));
+            }
+
+            if (parList[1].StrU == "SYSMESSAGE")
+            {
+                EventObj.SysMessage(GetParStr(2), SysMsgCol);
+            }
+
+            if (parList[1].StrU == "MACRO" && parList[2].CardValid)
+            {
+                uint parameter2 = 0;
+                if (parList.Count > 3 && parList[3].CardValid)
+                {
+                    parameter2 = unchecked((uint)parList[3].Int);
+                }
+
+                EventObj.Macro(
+                    unchecked((uint)parList[2].Int), parameter2, Latin1.ToBytes(GetParStr(4)));
+            }
+
+            if (parList[1].StrU == "CONTTOP")
+            {
+                EventObj.ContTop((int)parList[2].Int);
+            }
+
+            if (parList[1].StrU == "STATBAR")
+            {
+                EventObj.StatBar(EuoConversion.Sys26ToCard(parList[2].Str));
+            }
+
+            if (parList.Count < 4)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "SKILLLOCK")
+            {
+                int state = -1;
+                if (parList[3].StrU == "UP")
+                {
+                    state = 0;
+                }
+
+                if (parList[3].StrU == "DOWN")
+                {
+                    state = 1;
+                }
+
+                if (parList[3].StrU == "LOCKED")
+                {
+                    state = 2;
+                }
+
+                if (state < 0)
+                {
+                    return;
+                }
+
+                EventObj.ExEv_SkillLock(parList[2].Str, unchecked((uint)state));
+            }
+
+            if (parList[1].StrU == "PATHFIND" && parList[2].CardValid && parList[3].CardValid)
+            {
+                int z = parList.Count > 4 ? (int)parList[4].Int : UOVar.CharPosZ;
+                EventObj.Pathfind(
+                    unchecked((uint)parList[2].Int), unchecked((uint)parList[3].Int), z);
+            }
+
+            if (parList.Count < 6)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "EXMSG" && parList[3].CardValid && parList[4].CardValid)
+            {
+                EventObj.ExMsg(
+                    EuoConversion.Sys26ToCard(parList[2].Str),
+                    unchecked((uint)parList[3].Int),
+                    unchecked((uint)parList[4].Int),
+                    EuoConversion.ReplaceStr(GetParStr(5), "$", "\r\n"));
+            }
+        }
+
+        private void ExEventProc()
+        {
+            if (parList[1].StrU == "DROPPD")
+            {
+                EventObj.ExEv_DropPD();
+            }
+
+            if (parList[1].StrU == "DRAG")
+            {
+                int amount = (int)parList[3].Int;
+                if (amount < 1)
+                {
+                    amount = 1;
+                }
+
+                EventObj.ExEv_Drag(
+                    EuoConversion.Sys26ToCard(parList[2].Str), unchecked((uint)amount));
+            }
+
+            if (parList[1].StrU == "DROPC")
+            {
+                int x = (int)parList[3].Int;
+                int y = (int)parList[4].Int;
+                if (x < 0)
+                {
+                    x = -1;
+                }
+
+                if (y < 0)
+                {
+                    y = -1;
+                }
+
+                EventObj.ExEv_DropC(EuoConversion.Sys26ToCard(parList[2].Str), x, y);
+            }
+
+            if (parList[1].StrU == "POPUP")
+            {
+                EventObj.ExEv_PopUp(EuoConversion.Sys26ToCard(parList[2].Str), 0, 0);
+            }
+
+            if (parList[1].StrU == "DROPG" && parList[2].CardValid && parList[3].CardValid)
+            {
+                int z = -1000;
+                if (parList[4].IntValid)
+                {
+                    z = (int)parList[4].Int;
+                }
+
+                EventObj.ExEv_DropG(
+                    unchecked((uint)parList[2].Int), unchecked((uint)parList[3].Int), z);
+            }
+
+            if (parList[1].StrU == "SKILLLOCK")
+            {
+                int state = LockState(parList[3].StrU);
+                if (state < 0)
+                {
+                    return;
+                }
+
+                EventObj.ExEv_SkillLock(parList[2].Str, unchecked((uint)state));
+            }
+
+            if (parList[1].StrU == "STATLOCK")
+            {
+                int state = LockState(parList[3].StrU);
+                if (state < 0)
+                {
+                    return;
+                }
+
+                EventObj.ExEv_StatLock(parList[2].Str, unchecked((uint)state));
+            }
+
+            if (parList[1].StrU == "RENAMEPET")
+            {
+                EventObj.ExEv_RenamePet(
+                    EuoConversion.Sys26ToCard(parList[2].Str), parList[3].Str);
+            }
+
+            if (parList[1].StrU == "EQUIP")
+            {
+                string items = string.Empty;
+
+                for (int i = 2; i < parList.Count; i++)
+                {
+                    uint id = EuoConversion.Sys26ToCard(parList[i].StrU, out bool converted);
+                    if (converted)
+                    {
+                        items += NumStr(id, 4, false);
+                    }
+                }
+
+                if (items.Length > 0)
+                {
+                    string packet = ((char)236) + NumStr((uint)(items.Length + 4), 2, true)
+                        + NumStr((uint)(items.Length / 4), 1, true) + items;
+
+                    EventObj.ExEv_Custom(Latin1.ToBytes(packet));
+                }
+            }
+        }
+
+        private static int LockState(string value)
+        {
+            if (value == "UP")
+            {
+                return 0;
+            }
+
+            if (value == "DOWN")
+            {
+                return 1;
+            }
+
+            if (value == "LOCKED")
+            {
+                return 2;
+            }
+
+            return -1;
+        }
+
+        /// <summary>The original's <c>NumStr</c>: Num packed into Len raw bytes.</summary>
+        private static string NumStr(uint number, int length, bool bigEndian)
+        {
+            char[] result = new char[length];
+
+            for (int i = 0; i < length; i++)
+            {
+                int shift = (bigEndian ? length - 1 - i : i) * 8;
+                result[i] = (char)((number >> shift) & 0xFF);
+            }
+
+            return new string(result);
         }
 
         private void TileProc()

@@ -1,4 +1,8 @@
 using System;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
 using EasyUO.Parser.Script;
 using NUnit.Framework;
 
@@ -237,6 +241,86 @@ namespace EasyUO.Parser.Tests
             PlayScript("GETUOTITLE\r\nSET %title #StrRes\r\nHALT");
 
             Assert.That(interpreter.GetVar("%title"), Is.EqualTo("N/A"));
+        }
+
+        /// <summary>
+        /// SEND's response body becomes a CALL frame named "send", so the server's answer runs as
+        /// script lines. The poster itself is tested with the same loopback shape in
+        /// HttpPosterTests; this pins the interpreter's frame handling.
+        /// </summary>
+        [Test]
+        public void Send_runs_the_response_as_a_script_frame()
+        {
+            using (SendServer server = new SendServer(
+                "HTTP/1.0 200 OK\r\n\r\nSET %sent yes\r\n"))
+            {
+                PlayScript(
+                    "SEND HTTPPOST" + server.Port + " 127.0.0.1 / payload\r\nHALT");
+            }
+
+            Assert.That(interpreter.GetVar("%sent"), Is.EqualTo("yes"));
+        }
+
+        /// <summary>A one-shot HTTP listener: read the request, answer, close.</summary>
+        private sealed class SendServer : IDisposable
+        {
+            private readonly TcpListener listener;
+            private readonly Thread thread;
+            private readonly string response;
+
+            public SendServer(string response)
+            {
+                this.response = response;
+                listener = new TcpListener(IPAddress.Loopback, 0);
+                listener.Start();
+                Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+                thread = new Thread(Serve);
+                thread.IsBackground = true;
+                thread.Start();
+            }
+
+            public int Port { get; private set; }
+
+            private void Serve()
+            {
+                try
+                {
+                    using (TcpClient client = listener.AcceptTcpClient())
+                    using (NetworkStream stream = client.GetStream())
+                    {
+                        byte[] buffer = new byte[4096];
+                        while (true)
+                        {
+                            int read = stream.Read(buffer, 0, buffer.Length);
+                            if (read <= 0)
+                            {
+                                break;
+                            }
+
+                            string text = Encoding.Latin1.GetString(buffer, 0, read);
+                            if (text.Contains("\r\n\r\n"))
+                            {
+                                break;
+                            }
+                        }
+
+                        byte[] answer = Encoding.Latin1.GetBytes(response);
+                        stream.Write(answer, 0, answer.Length);
+                        stream.Flush();
+                    }
+                }
+                catch (Exception)
+                {
+                    // The assertion on %sent is the test's answer.
+                }
+            }
+
+            public void Dispose()
+            {
+                listener.Stop();
+                thread.Join(2000);
+            }
         }
     }
 }
