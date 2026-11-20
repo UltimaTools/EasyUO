@@ -19,7 +19,8 @@ unchanged, including the quirks that the original documented and relied on.
 
 **Status: pre-alpha.** The engine, the interpreter and its executor are ported and covered by
 tests. The MENU windows are the last parser subsystem missing; `EasyUO.exe` now has a functional
-script editor, and `uo.dll`, the designer and the updater are still to come. There are no binary releases yet. See
+script editor, and `uo.dll` and the full designer canvas/inspector are still to come; the updater scanner and a
+MENU preview designer are in. There are no binary releases yet. See
 [`PORTING.md`](PORTING.md) for the milestone plan and the deviation log.
 
 ## Requirements

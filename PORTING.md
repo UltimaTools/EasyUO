@@ -257,7 +257,7 @@ two version fingerprints and a real attach -- is exercised live.
 | M3 | MENU 1.5 + 1.6 | `menu16` golden probes replay; geometry, alpha and pixels within the recorded tolerance |
 | M4 | App shell, editor, find, variable tree | The app is a daily driver: open, edit, breakpoint, step, run |
 | M5 | `uo.dll` exports (NativeAOT) | External callers unaffected; `Version` returns 3 |
-| M6 | Designer, updater, packaging | Pascal repository can retire |
+| M6 | Designer, updater, packaging | Pascal repository can retire (updater scanner and designer preview are in; the designer canvas/inspector and packaging remain) |
 
 ### Where the port had got to
 
@@ -272,7 +272,9 @@ interpreter is complete except for the MENU window layer. The MENU common layer,
 and the functional 1.6 controls/commands are ported behind `IMenuEngine`. Ten 1.6 report probes replay green; the remaining nine and the
 geometry/pixel replay are the remaining MENU work. The executor runs scripts on its worker thread, and `EasyUO.exe` now has a
 script-tab editor with Run/Pause/Stop/Step, open/save and a live variable view. The Pascal main
-window's syntax highlighter, find dialog, completion and settings are still to come. The live-client side of the new group is
+window's syntax highlighter, find dialog, completion and settings are still to come. The MENU Designer
+now opens/saves scripts and previews them through the real 1.6 engine; its canvas and inspector
+are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`
 and the unit is independently testable; its interpreter-driven cases can follow as `SqlProc`
 lands.
