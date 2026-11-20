@@ -9,6 +9,7 @@ using EasyUO.Common.Interop;
 using EasyUO.Common.Text;
 using EasyUO.Common.Threading;
 using EasyUO.Engine.Client;
+using EasyUO.Parser.Journal;
 using EasyUO.Parser.Menu;
 using EasyUO.Parser.Net;
 using EasyUO.Parser.Sql;
@@ -204,6 +205,8 @@ namespace EasyUO.Parser.Script
         public int FindModX;
         public int FindModY;
         public uint JIndex;
+        private uint dJournal;
+        private uint dJournalSave;
 
         private struct PixData
         {
@@ -444,6 +447,10 @@ namespace EasyUO.Parser.Script
             registry.Register("Click", ClickProc, true);
             registry.Register("Key", KeyProc, true);
             registry.Register("IgnoreCont", IgnoreContProc, true);
+            registry.Register("FindItem", FindItemProc, true);
+            registry.Register("ScanJournal", ScanJournalProc, true);
+            registry.Register("FindJournal", FindJournalProc, true);
+            registry.Register("DeleteJournal", DeleteJournalProc, true);
         }
 
         private void PauseProc()
@@ -1255,6 +1262,214 @@ namespace EasyUO.Parser.Script
 
             pixData[index].Col = UOCmd.GetPix(pixData[index].X, pixData[index].Y);
             pixCol = pixData[index].Col;
+        }
+
+        private void FindItemProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            uint value = 0;
+            string flags = string.Empty;
+            string suffix = string.Empty;
+
+            FindInd = 1;
+
+            if (parList.Count > 2)
+            {
+                if (parList[2].CardValid)
+                {
+                    FindInd = unchecked((uint)parList[2].Int);
+                }
+
+                flags = parList[parList.Count - 1].StrU;
+
+                int at = flags.IndexOf('_');
+                if (at >= 0)
+                {
+                    suffix = flags.Substring(at + 1);
+                    flags = flags.Substring(0, at);
+                }
+
+                value = EuoConversion.SToCDef(suffix, 0, out bool converted);
+                if (!converted)
+                {
+                    value = EuoConversion.Sys26ToCard(suffix);
+                }
+            }
+
+            UOCmd.ScanItems(ByteString.Pos("A", flags) == 0);
+
+            if (ByteString.Pos("C", flags) > 0)
+            {
+                if (suffix.Length == 0)
+                {
+                    UOCmd.FilterItems(ItemScanner.FilterContainer);
+                }
+                else
+                {
+                    UOCmd.FilterItems(ItemScanner.FilterContainer, value);
+                }
+            }
+
+            if (ByteString.Pos("G", flags) > 0)
+            {
+                if (suffix.Length == 0)
+                {
+                    UOCmd.FilterItems(ItemScanner.FilterGround);
+                }
+                else
+                {
+                    UOCmd.FilterItems(ItemScanner.FilterGround, value);
+                }
+            }
+
+            string types = parList[1].StrU;
+
+            if (types.IndexOf('*') < 0)
+            {
+                string remaining = types;
+
+                while (true)
+                {
+                    int at = remaining.IndexOf('_');
+                    string one = at < 0 ? remaining : remaining.Substring(0, at);
+
+                    value = EuoConversion.Sys26ToCard(one);
+                    UOCmd.FilterItems(ItemScanner.FilterItemType, value);
+                    UOCmd.FilterItems(ItemScanner.FilterItemId, value);
+
+                    if (at < 0)
+                    {
+                        break;
+                    }
+
+                    remaining = remaining.Substring(at + 1);
+                }
+            }
+
+            UOCmd.GetItem(FindInd - 1);
+
+            if (UOCmd.Items.Result.ItemKind == -1)
+            {
+                UOCmd.Items.Result.ItemID = 85;
+                UOCmd.Items.Result.ItemType = 85;
+            }
+
+            if (UOCmd.Items.Result.ContID == 0)
+            {
+                UOCmd.Items.Result.ContID = 85;
+            }
+        }
+
+        private void ScanJournalProc()
+        {
+            UOCmd.Journal.Text = string.Empty;
+            UpdateJournal();
+
+            uint line = 1;
+            if (parList.Count > 1 && parList[1].Int > 0)
+            {
+                line = unchecked((uint)parList[1].Int);
+            }
+
+            if (line > 500)
+            {
+                line = unchecked(JIndex - line);
+            }
+            else
+            {
+                line--;
+            }
+
+            if (line > 99)
+            {
+                return;
+            }
+
+            uint hidden = unchecked(JIndex - line);
+            if (dJournal >= hidden)
+            {
+                return;
+            }
+
+            dJournalSave = hidden;
+            UOCmd.GetJournal(line);
+        }
+
+        private void DeleteJournalProc()
+        {
+            dJournal = dJournalSave;
+        }
+
+        /// <summary>
+        /// FINDJOURNAL: the oldest line since the bookmark with that colour and any of the texts,
+        /// polled every tick. A match counts as the line last read, so DELETEJOURNAL hides it.
+        /// </summary>
+        private void FindJournalProc()
+        {
+            uint found = 0;
+
+            if (parList.Count > 4)
+            {
+                long since = parList[1].IntValid ? parList[1].Int : 0;
+                bool colorAny = parList[2].Str == JournalSearch.Any;
+                long color = parList[2].IntValid ? parList[2].Int : -1;
+                uint ticks = ParseTicksOrSeconds(parList[3], 40);
+
+                string[] texts = new string[parList.Count - 4];
+                for (int i = 0; i < texts.Length; i++)
+                {
+                    texts[i] = parList[i + 4].Str;
+                }
+
+                long start = Environment.TickCount64;
+                long paused = 0;
+
+                while (true)
+                {
+                    UpdateJournal();
+
+                    found = JournalSearch.Search(
+                        since, JIndex, dJournal, UOCmd.JournalEntry, colorAny, color, texts);
+
+                    if (found > 0)
+                    {
+                        break;
+                    }
+
+                    if (Environment.TickCount64 - start - paused >= (long)ticks * 50)
+                    {
+                        break;
+                    }
+
+                    long before = Environment.TickCount64;
+                    if (!Delay(50))
+                    {
+                        return;
+                    }
+
+                    long elapsed = Environment.TickCount64 - before;
+                    if (elapsed > 50 + 250)
+                    {
+                        paused += elapsed - 50;
+                    }
+                }
+            }
+
+            jFound = UIntToStr(found);
+
+            if (found > 0)
+            {
+                dJournalSave = found;
+                UOCmd.GetJournal(JIndex - found);
+            }
+            else
+            {
+                UOCmd.GetJournal(uint.MaxValue);
+            }
         }
 
         private void GetUOTitleProc()
