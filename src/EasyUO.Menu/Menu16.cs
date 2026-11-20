@@ -43,10 +43,12 @@ namespace EasyUO.Menu
             public bool HasRaw;
         }
 
+        private readonly Dictionary<Control, string> fallbackNames = new Dictionary<Control, string>();
+
         private sealed class Defaults
         {
             public int Alignment;
-            public int Colour = VclColor.FromSystemIndex(15);
+            public int Colour = VclColor.ColorToVcl(VclColor.FromSystemIndex(15));
             public int FontColour = VclColor.Black;
             public Font Font = new Font("Arial", 10f);
             public Control Parent;
@@ -55,6 +57,9 @@ namespace EasyUO.Menu
         private readonly List<Item> items = new List<Item>();
         private readonly List<Control> created = new List<Control>();
         private readonly List<Defaults> defaultStack = new List<Defaults>();
+        private readonly Dictionary<Control, bool> visibility = new Dictionary<Control, bool>();
+        private readonly Dictionary<Control, string> tooltips = new Dictionary<Control, string>();
+        private readonly Dictionary<Form, Size> clientSizes = new Dictionary<Form, Size>();
         private readonly MenuForm dispatcher;
 
         private Defaults defaults = new Defaults();
@@ -177,6 +182,7 @@ namespace EasyUO.Menu
                     form.Top = (int)line[3].Int;
                 }
 
+                visibility[form] = true;
                 form.Show();
                 form.TopMost = true;
             }
@@ -185,6 +191,7 @@ namespace EasyUO.Menu
                 MenuForm form = Form0();
                 if (form != null)
                 {
+                    visibility[form] = false;
                     form.Hide();
                 }
             }
@@ -412,6 +419,7 @@ namespace EasyUO.Menu
                 if (line.Count >= 5 && line[3].CardValid && line[4].CardValid)
                 {
                     form.ClientSize = new Size((int)line[3].Int, (int)line[4].Int);
+                    clientSizes[form] = form.ClientSize;
                 }
             }
             else if (line[2].StrU == "COLOR")
@@ -480,7 +488,7 @@ namespace EasyUO.Menu
                     defaults.Font = new Font(
                         defaults.Font.Name, defaults.Font.Size, defaults.Font.Style);
                     // Font colour is per control in WinForms; keep it in the defaults object.
-                    defaults.FontColour = colour;
+                    defaults.FontColour = VclColor.ColorToVcl(colour);
                 }
             }
             else if (line[2].StrU == "BGCOLOR" && line.Count >= 4)
@@ -488,7 +496,7 @@ namespace EasyUO.Menu
                 int colour = EuoConversion.SToCol(line[3].Str, out bool converted);
                 if (converted)
                 {
-                    defaults.Colour = colour;
+                    defaults.Colour = VclColor.ColorToVcl(colour);
                 }
             }
             else if (line[2].StrU == "STYLE")
@@ -725,6 +733,7 @@ namespace EasyUO.Menu
             form.Left = x;
             form.Top = y;
             form.ClientSize = new Size(Math.Max(0, width) + 10, Math.Max(0, height) + 10);
+            clientSizes[form] = form.ClientSize;
             form.Text = caption;
             form.FormClosing += delegate(object sender, FormClosingEventArgs e)
             {
@@ -733,6 +742,7 @@ namespace EasyUO.Menu
                 menuButton = "form0";
             };
 
+            visibility[form] = false;
             created.Add(form);
             AddCtrl(form, name, MtForm);
             SetDefaultParent(form);
@@ -760,6 +770,9 @@ namespace EasyUO.Menu
             label.Left = x;
             label.Top = y;
             label.Width = 0;
+            label.TextAlign = defaults.Alignment == 0
+                ? ContentAlignment.TopLeft
+                : defaults.Alignment == 1 ? ContentAlignment.TopRight : ContentAlignment.TopCenter;
             ApplyDefaults(label);
             label.Parent = DefaultBox();
             created.Add(label);
@@ -821,18 +834,23 @@ namespace EasyUO.Menu
             check.Top = y;
             check.Width = width;
             check.Height = height;
-            if (radio)
-            {
-                ((RadioButton)check).Checked = isChecked;
-            }
-            else
+            if (!radio)
             {
                 ((CheckBox)check).Checked = isChecked;
             }
 
+            check.Tag = defaults.Alignment == 1 ? 0 : 1;
+            ApplyCheckAlignment(check);
             ApplyDefaults(check);
             check.Parent = DefaultBox();
+
+            if (radio)
+            {
+                ((RadioButton)check).Checked = isChecked;
+            }
+
             created.Add(check);
+            fallbackNames[check] = Latin1.AsciiLower(name);
             SetCaption(AddCtrl(check, name, radio ? MtRadio : MtCheck), check, text);
         }
 
@@ -883,6 +901,16 @@ namespace EasyUO.Menu
             int lineWidth, int lineColour, int fillColour)
         {
             MenuShape shape = new MenuShape();
+            int side = Math.Min(width, height);
+
+            if (shapeType == 1 || shapeType == 5 || shapeType == 6)
+            {
+                x += (width - side) / 2;
+                y += (height - side) / 2;
+                width = side;
+                height = side;
+            }
+
             shape.Left = x;
             shape.Top = y;
             shape.Width = width;
@@ -1011,7 +1039,11 @@ namespace EasyUO.Menu
             }
             else if (control is ComboBox combo)
             {
-                combo.SelectedIndex = index - 1;
+                if (index - 1 >= -1 && index - 1 < combo.Items.Count)
+                {
+                    combo.SelectedIndex = index - 1;
+                }
+
                 combo.Tag = index - 1;
             }
         }
@@ -1088,6 +1120,10 @@ namespace EasyUO.Menu
             }
 
             defaults = new Defaults();
+            visibility.Clear();
+            tooltips.Clear();
+            clientSizes.Clear();
+            fallbackNames.Clear();
             menuButton = string.Empty;
         }
 
@@ -1098,13 +1134,30 @@ namespace EasyUO.Menu
                 return;
             }
 
-            Item item = Find(control);
-            if (item != null)
+            for (int i = items.Count - 1; i >= 0; i--)
             {
-                items.Remove(item);
+                Control candidate = items[i].Control;
+
+                if (candidate == control || IsDescendant(candidate, control))
+                {
+                    items.RemoveAt(i);
+                }
             }
 
             FreeCtrl(control);
+        }
+
+        private static bool IsDescendant(Control candidate, Control parent)
+        {
+            for (Control up = candidate.Parent; up != null; up = up.Parent)
+            {
+                if (up == parent)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void FreeCtrl(Control control)
@@ -1166,9 +1219,11 @@ namespace EasyUO.Menu
 
             if (Find(name) != null || Find(control) != null)
             {
+                fallbackNames[control] = Latin1.AsciiLower(name);
                 return null;
             }
 
+            fallbackNames[control] = Latin1.AsciiLower(name);
             Item added = new Item();
             added.Name = Latin1.AsciiLower(name);
             added.Control = control;
@@ -1249,6 +1304,21 @@ namespace EasyUO.Menu
             else
             {
                 action();
+            }
+        }
+
+        /// <summary>The forms currently registered, for the golden replay and the designer.</summary>
+        public IEnumerable<MenuForm> Forms
+        {
+            get
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    if (items[i].Control is MenuForm form)
+                    {
+                        yield return form;
+                    }
+                }
             }
         }
     }

@@ -156,6 +156,16 @@ namespace EasyUO.Menu.Tests
         }
 
         [Test]
+        public void A_duplicate_form_is_the_default_parent_under_its_name()
+        {
+            Run("MENU FORM f1 10 10 100 50 one");
+            Assert.That(menu.DefaultParentName, Is.EqualTo("f1"));
+
+            Run("MENU FORM f1 20 20 100 50 two");
+            Assert.That(menu.DefaultParentName, Is.EqualTo("f1"));
+        }
+
+        [Test]
         public void The_interpreter_dispatches_menu_to_the_16_engine()
         {
             Menu16 engine = new Menu16();

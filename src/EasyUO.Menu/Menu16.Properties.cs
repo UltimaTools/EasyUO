@@ -161,7 +161,10 @@ namespace EasyUO.Menu
                     break;
 
                 case PiClientHeight:
-                    intValue = control is Form formHeight ? formHeight.ClientSize.Height : 0;
+                    intValue = control is Form formHeight
+                        && clientSizes.TryGetValue(formHeight, out Size storedHeight)
+                        ? storedHeight.Height
+                        : control is Form currentHeight ? currentHeight.ClientSize.Height : 0;
                     break;
 
                 case PiHeight:
@@ -194,7 +197,9 @@ namespace EasyUO.Menu
                     break;
 
                 case PiTooltip:
-                    strRes = string.Empty;
+                    strRes = control != null && tooltips.TryGetValue(control, out string tip)
+                        ? tip
+                        : string.Empty;
                     break;
 
                 case PiTop:
@@ -202,11 +207,17 @@ namespace EasyUO.Menu
                     break;
 
                 case PiVisible:
-                    boolValue = control != null && control.Visible;
+                    boolValue = control != null
+                        && (visibility.TryGetValue(control, out bool own)
+                            ? own
+                            : control.Visible);
                     break;
 
                 case PiClientWidth:
-                    intValue = control is Form formWidth ? formWidth.ClientSize.Width : 0;
+                    intValue = control is Form formWidth
+                        && clientSizes.TryGetValue(formWidth, out Size storedWidth)
+                        ? storedWidth.Width
+                        : control is Form currentWidth ? currentWidth.ClientSize.Width : 0;
                     break;
 
                 case PiWidth:
@@ -334,8 +345,9 @@ namespace EasyUO.Menu
                 case PiClientHeight:
                     if (control is Form formHeight)
                     {
-                        formHeight.ClientSize = new Size(
-                            formHeight.ClientSize.Width, Math.Max(0, value));
+                        int height = Math.Max(33, value);
+                        formHeight.ClientSize = new Size(formHeight.ClientSize.Width, height);
+                        clientSizes[formHeight] = new Size(formHeight.ClientSize.Width, height);
                     }
 
                     break;
@@ -357,7 +369,19 @@ namespace EasyUO.Menu
                     break;
 
                 case PiParent:
-                    Reparent(control, stringValue);
+                    if (kind == MtDefault)
+                    {
+                        Control target = FindCtrl(stringValue);
+                        if (target != null)
+                        {
+                            SetDefaultParent(target);
+                        }
+                    }
+                    else
+                    {
+                        Reparent(control, stringValue);
+                    }
+
                     break;
 
                 case PiCaption:
@@ -376,6 +400,14 @@ namespace EasyUO.Menu
 
                     break;
 
+                case PiTooltip:
+                    if (control != null)
+                    {
+                        tooltips[control] = stringValue;
+                    }
+
+                    break;
+
                 case PiTop:
                     if (control != null)
                     {
@@ -387,6 +419,7 @@ namespace EasyUO.Menu
                 case PiVisible:
                     if (control != null)
                     {
+                        visibility[control] = flag;
                         control.Visible = flag;
                     }
 
@@ -395,8 +428,9 @@ namespace EasyUO.Menu
                 case PiClientWidth:
                     if (control is Form formWidth)
                     {
-                        formWidth.ClientSize = new Size(
-                            Math.Max(0, value), formWidth.ClientSize.Height);
+                        int width = Math.Max(130, value);
+                        formWidth.ClientSize = new Size(width, formWidth.ClientSize.Height);
+                        clientSizes[formWidth] = new Size(width, formWidth.ClientSize.Height);
                     }
 
                     break;
@@ -551,6 +585,12 @@ namespace EasyUO.Menu
             return control.Parent;
         }
 
+        /// <summary>The default parent's registered/fallback name, for the designer and tests.</summary>
+        public string DefaultParentName
+        {
+            get { return NameOf(defaults.Parent); }
+        }
+
         private string NameOf(Control control)
         {
             if (control == null)
@@ -559,7 +599,12 @@ namespace EasyUO.Menu
             }
 
             Item item = Find(control);
-            return item == null ? string.Empty : item.Name;
+            if (item != null)
+            {
+                return item.Name;
+            }
+
+            return fallbackNames.TryGetValue(control, out string name) ? name : string.Empty;
         }
 
         private string CaptionOf(Item item, Control control)
@@ -581,6 +626,11 @@ namespace EasyUO.Menu
 
             Control target = FindCtrl(targetName);
             if (target == null)
+            {
+                return;
+            }
+
+            if (target is Label)
             {
                 return;
             }

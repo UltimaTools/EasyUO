@@ -239,6 +239,54 @@ namespace EasyUO.Menu
         /// <summary>A GDI+ colour back to the script's <c>$00BBGGRR</c> value.</summary>
         public static int ToVcl(Color colour)
         {
+            // The standard VCL colours first: several system colours also happen to be
+            // black or white, and a script's clBlack must read back as 0, not COLOR_DESKTOP.
+            if (colour.ToArgb() == Color.Black.ToArgb())
+            {
+                return 0;
+            }
+
+            if (colour.ToArgb() == Color.White.ToArgb())
+            {
+                return 0xFFFFFF;
+            }
+
+            if (colour.ToArgb() == Color.Red.ToArgb())
+            {
+                return 0x0000FF;
+            }
+
+            if (colour.ToArgb() == Color.Green.ToArgb())
+            {
+                return 0x008000;
+            }
+
+            if (colour.ToArgb() == Color.Blue.ToArgb())
+            {
+                return 0xFF0000;
+            }
+
+            if (colour.ToArgb() == Color.Yellow.ToArgb())
+            {
+                return 0x00FFFF;
+            }
+
+            // Several Windows system colours share the same RGB value (ButtonFace and Menu,
+            // for one). The MENU defaults are clBtnFace, so name that one explicitly before
+            // the generic reverse lookup.
+            if (colour.ToArgb() == SystemColors.Control.ToArgb())
+            {
+                return VclColor.ColorToVcl(VclColor.FromSystemIndex(15));
+            }
+
+            for (int i = 0; i < SystemPalette.Length; i++)
+            {
+                if (SystemPalette[i].ToArgb() == colour.ToArgb())
+                {
+                    return VclColor.ColorToVcl(VclColor.FromSystemIndex(i));
+                }
+            }
+
             return VclColor.ColorToVcl(
                 colour.R | (colour.G << 8) | (colour.B << 16));
         }
