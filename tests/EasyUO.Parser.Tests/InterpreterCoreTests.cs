@@ -177,6 +177,7 @@ namespace EasyUO.Parser.Tests
 
             Assert.That(interpreter.GetVar("#WaitRes"), Is.EqualTo("N/A"));
             Assert.That(interpreter.GetVar("#JFound"), Is.EqualTo("N/A"));
+            Assert.That(interpreter.GetVar("#PixCol"), Is.EqualTo("0"));
         }
 
         [Test]

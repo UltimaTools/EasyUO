@@ -230,12 +230,13 @@ namespace EasyUO.Parser.Tests
             Assert.That(interpreter.GetVar("%done"), Is.EqualTo("yes"));
         }
 
+        /// <summary>GETUOTITLE is client-gated, so with no client it does not touch #StrRes.</summary>
         [Test]
-        public void Getuotitle_with_no_client_is_empty()
+        public void Getuotitle_with_no_client_is_not_run()
         {
             PlayScript("GETUOTITLE\r\nSET %title #StrRes\r\nHALT");
 
-            Assert.That(interpreter.GetVar("%title"), Is.EqualTo(""));
+            Assert.That(interpreter.GetVar("%title"), Is.EqualTo("N/A"));
         }
     }
 }

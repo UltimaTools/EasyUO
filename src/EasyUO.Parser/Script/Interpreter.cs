@@ -205,6 +205,16 @@ namespace EasyUO.Parser.Script
         public int FindModY;
         public uint JIndex;
 
+        private struct PixData
+        {
+            public uint Col;
+            public uint X;
+            public uint Y;
+        }
+
+        private readonly PixData[] pixData = new PixData[1001];
+        private uint pixCol;
+
         public string MenuButton = string.Empty;
         public string MenuRes = "N/A";
 
@@ -406,8 +416,8 @@ namespace EasyUO.Parser.Script
             registry.Register("OnHotkey", OnHotkeyProc);
             registry.Register("Sound", SoundProc);
             registry.Register("Sql", SqlProc);
-            registry.Register("GetUOTitle", GetUOTitleProc);
-            registry.Register("SetUOTitle", SetUOTitleProc);
+            registry.Register("GetUOTitle", GetUOTitleProc, true);
+            registry.Register("SetUOTitle", SetUOTitleProc, true);
             registry.Register("Display", DisplayProc);
             registry.Register("Execute", ExecuteProc);
             registry.Register("Shutdown", ShutdownProc);
@@ -415,6 +425,25 @@ namespace EasyUO.Parser.Script
             registry.Register("UOXL", UOXLProc);
             registry.Register("Break", ContinueBreakProc);
             registry.Register("Continue", ContinueBreakProc);
+
+            // The client-gated commands whose handlers are ported so far.
+            registry.Register("Tile", TileProc, true);
+            registry.Register("SetShopItem", SetShopItemProc, true);
+            registry.Register("GetShopInfo", GetShopInfoProc, true);
+            registry.Register("IgnoreItem", IgnoreItemProc, true);
+            registry.Register("HideItem", HideItemProc, true);
+            registry.Register("ScanBuffs", ScanBuffsProc, true);
+            registry.Register("NextCPos", NextCPosProc, true);
+            registry.Register("ChooseSkill", ChooseSkillProc, true);
+            registry.Register("ContPos", ContPosProc, true);
+            registry.Register("Target", TargetProc, true);
+            registry.Register("CmpPix", CmpPixProc, true);
+            registry.Register("SavePix", SavePixProc, true);
+            registry.Register("Msg", MsgProc, true);
+            registry.Register("Move", MoveProc, true);
+            registry.Register("Click", ClickProc, true);
+            registry.Register("Key", KeyProc, true);
+            registry.Register("IgnoreCont", IgnoreContProc, true);
         }
 
         private void PauseProc()
@@ -808,6 +837,424 @@ namespace EasyUO.Parser.Script
         private void SoundProc()
         {
             stdCommands.SoundProc(GetParStr(1));
+        }
+
+        private void TileProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "INIT")
+            {
+                if (parList.Count < 3)
+                {
+                    UOCmd.TileInit();
+                }
+                else
+                {
+                    UOCmd.TileInit(parList[2].StrU == "NOOVERRIDES");
+                }
+            }
+
+            if (parList.Count < 4)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "CNT"
+                && parList[2].CardValid
+                && parList[3].CardValid)
+            {
+                int facet = -1;
+                if (parList.Count > 4 && parList[4].CardValid)
+                {
+                    facet = (int)parList[4].Int;
+                }
+
+                TileCount = UOCmd.TileCnt(
+                    unchecked((uint)parList[2].Int), unchecked((uint)parList[3].Int), facet);
+            }
+
+            if (parList.Count < 5)
+            {
+                return;
+            }
+
+            if (parList[1].StrU == "GET"
+                && parList[2].CardValid
+                && parList[3].CardValid
+                && parList[4].CardValid)
+            {
+                int facet = -1;
+                if (parList.Count > 5 && parList[5].CardValid)
+                {
+                    facet = (int)parList[5].Int;
+                }
+
+                UOCmd.TileGet(
+                    unchecked((uint)parList[2].Int),
+                    unchecked((uint)parList[3].Int),
+                    unchecked((uint)parList[4].Int),
+                    facet);
+            }
+        }
+
+        private void SetShopItemProc()
+        {
+            if (parList.Count < 3 || !parList[2].CardValid)
+            {
+                return;
+            }
+
+            UOCmd.SetShopItem(
+                EuoConversion.Sys26ToCard(parList[1].StrU),
+                unchecked((uint)parList[2].Int));
+        }
+
+        private void GetShopInfoProc()
+        {
+            UOCmd.GetShopInfo();
+        }
+
+        private void IgnoreItemProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            string list = parList.Count > 2 ? parList[2].StrU : string.Empty;
+
+            if (parList[1].StrU != "RESET")
+            {
+                string remaining = parList[1].StrU;
+
+                while (true)
+                {
+                    int at = remaining.IndexOf('_', StringComparison.Ordinal);
+                    string item = at < 0 ? remaining : remaining.Substring(0, at);
+
+                    UOCmd.IgnoreItem(EuoConversion.Sys26ToCard(item), list);
+
+                    if (at < 0)
+                    {
+                        break;
+                    }
+
+                    remaining = remaining.Substring(at + 1);
+                }
+            }
+            else
+            {
+                UOCmd.IgnoreItemReset(list);
+            }
+        }
+
+        private void HideItemProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            uint id = EuoConversion.Sys26ToCard(parList[1].StrU, out bool converted);
+            if (converted)
+            {
+                UOCmd.HideItem(id);
+            }
+        }
+
+        private void ScanBuffsProc()
+        {
+            long filter = -1;
+
+            if (parList.Count > 1 && parList[1].IntValid && parList[1].Int >= 0)
+            {
+                filter = parList[1].Int;
+            }
+
+            UOCmd.ScanBuffs(filter);
+        }
+
+        private void NextCPosProc()
+        {
+            if (parList.Count < 3 || !parList[1].IntValid || !parList[2].IntValid)
+            {
+                return;
+            }
+
+            UOVar.NextCPosX = (int)parList[1].Int;
+            UOVar.NextCPosY = (int)parList[2].Int;
+        }
+
+        private void ChooseSkillProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            SkillBool = false;
+            if (parList.Count > 2)
+            {
+                SkillBool = parList[2].StrU.StartsWith("R", StringComparison.Ordinal);
+            }
+
+            SkillStr = parList[1].StrU;
+        }
+
+        private void ContPosProc()
+        {
+            if (parList.Count < 3 || !parList[1].IntValid || !parList[2].IntValid)
+            {
+                return;
+            }
+
+            UOVar.ContPosX = (int)parList[1].Int;
+            UOVar.ContPosY = (int)parList[2].Int;
+        }
+
+        private void TargetProc()
+        {
+            uint targetTime = 40;
+
+            if (parList.Count > 1)
+            {
+                targetTime = ParseTicksOrSeconds(parList[1], 2);
+            }
+
+            uint started = unchecked((uint)Environment.TickCount);
+
+            while (true)
+            {
+                if (UOVar.TargCurs)
+                {
+                    return;
+                }
+
+                if (!Delay(50))
+                {
+                    return;
+                }
+
+                if (unchecked((uint)Environment.TickCount) >= unchecked(started + targetTime * 50))
+                {
+                    return;
+                }
+            }
+        }
+
+        private void MsgProc()
+        {
+            UOCmd.Msg(EuoConversion.ReplaceStr(GetParStr(1), "$", "\r"));
+            stdCommands.Wait(50, 0);
+        }
+
+        private void MoveProc()
+        {
+            if (parList.Count < 3 || !parList[1].CardValid || !parList[2].CardValid)
+            {
+                return;
+            }
+
+            uint accuracy = 2;
+            uint timeout = 0;
+
+            if (parList.Count > 3)
+            {
+                if (parList[3].CardValid)
+                {
+                    accuracy = unchecked((uint)parList[3].Int);
+                }
+                else if (parList[3].StrU == "A")
+                {
+                    accuracy = 0;
+                }
+            }
+
+            if (parList.Count > 4)
+            {
+                timeout = ParseTicksOrSeconds(parList[4], 0);
+            }
+
+            UOCmd.Move(
+                unchecked((uint)parList[1].Int),
+                unchecked((uint)parList[2].Int),
+                accuracy,
+                unchecked(timeout * 50));
+        }
+
+        private void ClickProc()
+        {
+            if (parList.Count < 3 || !parList[1].CardValid || !parList[2].CardValid)
+            {
+                return;
+            }
+
+            int count = 1;
+            bool left = true;
+            bool down = true;
+            bool up = true;
+            bool fast = false;
+            bool moveCursor = MCDefault;
+
+            for (int i = 3; i < parList.Count; i++)
+            {
+                if (parList[i].StrU == "D")
+                {
+                    count *= 2;
+                }
+
+                if (parList[i].StrU == "X"
+                    && i + 1 < parList.Count
+                    && parList[i + 1].CardValid)
+                {
+                    count *= (int)parList[i + 1].Int;
+                }
+
+                if (parList[i].StrU == "R")
+                {
+                    left = false;
+                }
+
+                if (parList[i].StrU == "F")
+                {
+                    fast = true;
+                }
+
+                if (parList[i].StrU == "DMC")
+                {
+                    moveCursor = false;
+                }
+
+                if (parList[i].StrU == "MC")
+                {
+                    moveCursor = true;
+                }
+
+                if (parList[i].StrU == "G")
+                {
+                    up = false;
+                }
+
+                if (parList[i].StrU == "P")
+                {
+                    down = false;
+                }
+
+                if (parList[i].StrU == "N")
+                {
+                    up = false;
+                    down = false;
+                }
+            }
+
+            UOCmd.Click(
+                unchecked((uint)parList[1].Int),
+                unchecked((uint)parList[2].Int),
+                unchecked((uint)count),
+                left,
+                down,
+                up,
+                fast,
+                moveCursor);
+        }
+
+        private void KeyProc()
+        {
+            if (par.Count < 2)
+            {
+                return;
+            }
+
+            string modifiers = Latin1.AsciiUpper(GetParStr(2));
+            bool ctrl = ByteString.Pos("CTRL", modifiers) > 0;
+            bool alt = ByteString.Pos("ALT", modifiers) > 0;
+            bool shift = ByteString.Pos("SHIFT", modifiers) > 0;
+
+            UOCmd.Key(par[1], ctrl, alt, shift);
+            stdCommands.Wait(5 * 50, 0);
+        }
+
+        private void IgnoreContProc()
+        {
+            if (parList.Count < 2)
+            {
+                return;
+            }
+
+            string value = parList[1].StrU;
+
+            if (value == "RESET")
+            {
+                UOVar.IgnoreCont(0);
+                return;
+            }
+
+            uint kind = EuoConversion.Sys26ToCard(value, out bool converted);
+            if (converted && kind < 0x10000)
+            {
+                if (kind > 0)
+                {
+                    UOVar.IgnoreCont(kind);
+                }
+            }
+            else
+            {
+                UOVar.IgnoreCont(value);
+            }
+        }
+
+        private void CmpPixProc()
+        {
+            if (parList.Count < 2
+                || parList[1].Int < 0
+                || parList[1].Int >= pixData.Length)
+            {
+                return;
+            }
+
+            bool truth = parList.Count <= 2 || parList[2].StrU != "F";
+            PixData pixel = pixData[(int)parList[1].Int];
+
+            bool equal = stdCommands.GetPix(UOSel.HWnd, pixel.X, pixel.Y) == pixel.Col;
+            if (equal != truth)
+            {
+                if (parList.Count > 3 && parList[3].IntValid)
+                {
+                    NextLine += (int)parList[3].Int;
+                    return;
+                }
+
+                NextLine += (int)ScanForBlock();
+            }
+        }
+
+        private void SavePixProc()
+        {
+            if (parList.Count < 4
+                || !parList[1].CardValid
+                || !parList[2].CardValid
+                || parList[3].Int < 0
+                || parList[3].Int >= pixData.Length)
+            {
+                return;
+            }
+
+            int index = (int)parList[3].Int;
+            pixData[index].X = unchecked((uint)parList[1].Int);
+            pixData[index].Y = unchecked((uint)parList[2].Int);
+
+            if (parList.Count > 4 && parList[4].CardValid)
+            {
+                pixData[index].Col = unchecked((uint)parList[4].Int);
+                return;
+            }
+
+            pixData[index].Col = UOCmd.GetPix(pixData[index].X, pixData[index].Y);
+            pixCol = pixData[index].Col;
         }
 
         private void GetUOTitleProc()

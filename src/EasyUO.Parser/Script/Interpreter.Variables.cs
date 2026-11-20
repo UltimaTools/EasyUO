@@ -153,6 +153,10 @@ namespace EasyUO.Parser.Script
                         result = IntToStr(UOVar.CursorY);
                         break;
 
+                    case 074:
+                        result = UIntToStr(pixCol);
+                        break;
+
                     case 077:
                         result = stdCommands.DispRes;
                         break;
