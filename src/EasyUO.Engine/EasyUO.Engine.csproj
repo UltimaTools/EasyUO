@@ -30,8 +30,12 @@
       uoevents.pas   -> Client/ClientEvents.cs, Client/CodeCaves.cs
       tiles.pas      -> World/TileData.cs
       uopfile.pas    -> World/UopFile.cs
-      walk*.pas      -> Pathfinding/*
-      wearables.pas  -> Generated/Wearables.g.cs
+      walkrules.pas  -> Pathfinding/WalkRules.cs
+      pathplan.pas   -> Pathfinding/PathPlan.cs
+      walkmap.pas    -> Pathfinding/WalkMap.cs
+      walklive.pas   -> Pathfinding/WalkLive.cs
+      pathwalk.pas   -> Pathfinding/PathWalk.cs
+      wearables.pas  -> Wearables.cs + Generated/Wearables.g.cs
   -->
 
 </Project>
