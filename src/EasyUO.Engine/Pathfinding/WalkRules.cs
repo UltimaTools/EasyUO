@@ -420,6 +420,21 @@ namespace EasyUO.Engine.Pathfinding
     }
 
     /// <summary>
+    /// One step asked of the client's own step check (walkrules' <c>TStepCheck</c>): would the
+    /// client walk from (X, Y, Z) in <see cref="Dir"/>, and at what height does it land?
+    /// </summary>
+    public struct StepCheck
+    {
+        public int X;
+        public int Y;
+        public int Z;
+        public int Dir;
+
+        /// <summary>The height the client lands at, or -128 when it refuses the step.</summary>
+        public int NewZ;
+    }
+
+    /// <summary>
     /// One thing standing on a cell, as ClassicUO's <c>PathObject</c>: land or a static.
     ///
     /// A mutable struct with public fields, exactly as the Pascal record: the walker clones these,
