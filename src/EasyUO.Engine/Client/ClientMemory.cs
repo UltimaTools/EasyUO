@@ -26,7 +26,12 @@ namespace EasyUO.Engine.Client
         /// <summary>The selector whose CstDb says where everything is.</summary>
         protected readonly ClientSelector Selector;
 
-        public ClientMemory(ClientSelector selector)
+        /// <summary>
+        /// <paramref name="clientData"/>, when given, overrides the selector's own table: the seam
+        /// a test uses to read through a table it resolved itself, as the Pascal suite did with a
+        /// fake client's process.
+        /// </summary>
+        public ClientMemory(ClientSelector selector, CstDb clientData = null)
         {
             if (selector == null)
             {
@@ -34,7 +39,7 @@ namespace EasyUO.Engine.Client
             }
 
             Selector = selector;
-            Cst = selector.CstDb;
+            Cst = clientData ?? selector.CstDb;
         }
 
         /// <summary>The client data table of the selected client.</summary>
@@ -67,7 +72,7 @@ namespace EasyUO.Engine.Client
             if (!write)
             {
                 Array.Clear(buffer, offset, count);
-                if (Selector.Nr > 0)
+                if (ClientAttached)
                 {
                     ReadProcess(Selector.HProc, address, buffer, offset, count);
                 }
@@ -75,7 +80,7 @@ namespace EasyUO.Engine.Client
                 return;
             }
 
-            if (Selector.Nr > 0)
+            if (ClientAttached)
             {
                 WriteProcess(Selector.HProc, address, buffer, offset, count);
             }
