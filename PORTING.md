@@ -275,6 +275,8 @@ lands.
 The MENU window layer (`EuoMenu`/`EuoMenu16`) is **not** in this slice. `MenuStart` chooses the
 logic and keeps `#MenuButton`/`#MenuRes`, but no window opens and the MENU command is not
 registered; that is a known gap in the intermediate build, not a decision about the finished one.
+`#ReforgedVer` is likewise interim: it answers `0_00_00` until the app generates the
+`YY.MM.DD.<commit>` string the Pascal build's version step produces.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace
