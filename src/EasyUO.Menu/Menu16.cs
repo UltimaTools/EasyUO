@@ -20,7 +20,7 @@ namespace EasyUO.Menu
     /// compiled property table (GETPROP/SETPROP/GETDEF/SETDEF) and the golden geometry replay are
     /// the next slice; those commands are accepted and leave the defaults alone for now.
     /// </summary>
-    public sealed class Menu16 : IMenuEngine
+    public sealed partial class Menu16 : IMenuEngine
     {
         private const int MtForm = 0x001;
         private const int MtPanel = 0x002;
@@ -47,6 +47,7 @@ namespace EasyUO.Menu
         {
             public int Alignment;
             public int Colour = VclColor.FromSystemIndex(15);
+            public int FontColour = VclColor.Black;
             public Font Font = new Font("Arial", 10f);
             public Control Parent;
         }
@@ -162,13 +163,6 @@ namespace EasyUO.Menu
 
             string sub = line[1].StrU;
 
-            if (sub == "GETPROP" || sub == "SETPROP" || sub == "GETDEF"
-                || sub == "SETDEF" || sub == "PUSHDEF" || sub == "POPDEF")
-            {
-                // The compiled property table is the next slice; the words are recognised.
-                return;
-            }
-
             if (sub == "SHOW")
             {
                 MenuForm form = Form0();
@@ -245,6 +239,57 @@ namespace EasyUO.Menu
                 if (line.Count > 2)
                 {
                     SetValue(line[2].Str, Rest(line, 3));
+                }
+            }
+            else if (sub == "GETPROP")
+            {
+                if (line.Count > 3)
+                {
+                    Item item = Find(line[2].Str);
+                    if (item != null)
+                    {
+                        int value;
+                        bool flag;
+                        ShowRes(
+                            GetProp(item, item.Control, item.Kind, line[3].Str, out value, out flag),
+                            value, flag);
+                    }
+                }
+            }
+            else if (sub == "SETPROP")
+            {
+                if (line.Count > 4)
+                {
+                    Item item = Find(line[2].Str);
+                    if (item != null)
+                    {
+                        SetProp(item, item.Control, item.Kind, line[3].Str, Rest(line, 4), line[4].Int);
+                    }
+                }
+            }
+            else if (sub == "PUSHDEF")
+            {
+                PushDef();
+            }
+            else if (sub == "POPDEF")
+            {
+                PopDef();
+            }
+            else if (sub == "GETDEF")
+            {
+                if (line.Count > 2)
+                {
+                    int value;
+                    bool flag;
+                    ShowRes(
+                        GetProp(null, null, 0x400, line[2].Str, out value, out flag), value, flag);
+                }
+            }
+            else if (sub == "SETDEF")
+            {
+                if (line.Count > 3)
+                {
+                    SetProp(null, null, 0x400, line[2].Str, Rest(line, 3), line[3].Int);
                 }
             }
             else if (sub == "WINDOW")
@@ -435,7 +480,7 @@ namespace EasyUO.Menu
                     defaults.Font = new Font(
                         defaults.Font.Name, defaults.Font.Size, defaults.Font.Style);
                     // Font colour is per control in WinForms; keep it in the defaults object.
-                    defaultsFontColour = colour;
+                    defaults.FontColour = colour;
                 }
             }
             else if (line[2].StrU == "BGCOLOR" && line.Count >= 4)
@@ -476,8 +521,6 @@ namespace EasyUO.Menu
                 defaults.Font = new Font(defaults.Font.Name, defaults.Font.Size, style);
             }
         }
-
-        private int defaultsFontColour = VclColor.Black;
 
         private void RunList(string sub, ParList line)
         {
@@ -1110,7 +1153,7 @@ namespace EasyUO.Menu
         private void ApplyDefaults(Control control)
         {
             control.Font = new Font(defaults.Font.Name, defaults.Font.Size, defaults.Font.Style);
-            control.ForeColor = MenuImages.ToColor(defaultsFontColour);
+            control.ForeColor = MenuImages.ToColor(defaults.FontColour);
             control.BackColor = MenuImages.ToColor(defaults.Colour);
         }
 

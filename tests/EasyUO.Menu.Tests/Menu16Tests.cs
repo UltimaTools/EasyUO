@@ -112,6 +112,50 @@ namespace EasyUO.Menu.Tests
         }
 
         [Test]
+        public void The_property_table_round_trips_a_label()
+        {
+            Run("MENU TEXT label 5 5 hi");
+            Run("MENU SETPROP label text hello");
+            Run("MENU GETPROP label text");
+
+            Assert.That(menu.MenuRes, Is.EqualTo("hello"));
+
+            Run("MENU SETPROP label left 40");
+            Run("MENU GETPROP label left");
+            Assert.That(menu.MenuRes, Is.EqualTo("40"));
+
+            Run("MENU SETPROP label color 255");
+            Run("MENU GETPROP label color");
+            Assert.That(menu.MenuRes, Is.EqualTo("255"));
+        }
+
+        [Test]
+        public void Default_properties_round_trip_and_bound_the_stack()
+        {
+            Run("MENU GETDEF fontsize");
+            Assert.That(menu.MenuRes, Is.EqualTo("10"));
+
+            Run("MENU SETDEF fontsize 14");
+            Run("MENU GETDEF fontsize");
+            Assert.That(menu.MenuRes, Is.EqualTo("14"));
+
+            Run("MENU PUSHDEF");
+            Run("MENU SETDEF fontsize 20");
+            Run("MENU POPDEF");
+            Run("MENU GETDEF fontsize");
+            Assert.That(menu.MenuRes, Is.EqualTo("14"));
+        }
+
+        [Test]
+        public void A_parent_property_names_the_form()
+        {
+            Run("MENU TEXT label 0 0 hi");
+            Run("MENU GETPROP label parent");
+
+            Assert.That(menu.MenuRes, Is.EqualTo("form0"));
+        }
+
+        [Test]
         public void The_interpreter_dispatches_menu_to_the_16_engine()
         {
             Menu16 engine = new Menu16();
