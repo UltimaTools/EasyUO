@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using EasyUO.App.Editor;
 using EasyUO.App.Find;
+using EasyUO.App.Settings;
 using EasyUO.Common.Text;
 using EasyUO.Engine.Client;
 using EasyUO.Menu;
@@ -16,9 +17,10 @@ namespace EasyUO.App
 {
     /// <summary>
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
-    /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>; the Pascal
-    /// window's toolbar icons and settings are still to come. Syntax highlighting, Find/Replace
-    /// and Ctrl+Space completion are in.
+    /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>. Syntax
+    /// highlighting, Find/Replace, Ctrl+Space completion and the registry-backed settings (the
+    /// move-cursor flag, Find's options/history, and the recent-file list) are in; the toolbar
+    /// icons, call-stack panel and breakpoint commands are still to come.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -31,6 +33,8 @@ namespace EasyUO.App
         private string clientSignature = string.Empty;
         private uint selectedClient = 1;
         private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
+        private readonly AppSettings settings = AppSettings.Open();
+        private readonly List<string> recentFiles = new List<string>();
 
         private int untitled;
         private ScriptDocument variablesDocument;
@@ -55,6 +59,10 @@ namespace EasyUO.App
             Height = 700;
             StartPosition = FormStartPosition.CenterScreen;
             KeyPreview = true;
+
+            // The interpreter's "move cursor" flag is the inverse of the menu's checked state.
+            Interpreter.MCDefault = !settings.DontMoveCursor;
+            recentFiles.AddRange(RecentFiles.Parse(settings.Reopen));
 
             BuildMenu();
             BuildLayout();
@@ -82,6 +90,11 @@ namespace EasyUO.App
             ToolStripMenuItem file = new ToolStripMenuItem("&File");
             file.DropDownItems.Add("&New", null, delegate { NewTab(); });
             file.DropDownItems.Add("&Open...", null, delegate { OpenFile(); });
+            ToolStripMenuItem reopen = new ToolStripMenuItem("&Reopen");
+            reopen.DropDownOpening += delegate { BuildReopenMenu(reopen); };
+            reopen.DropDownItems.Add("...");
+            file.DropDownItems.Add(reopen);
+            file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add("&Save", null, delegate { SaveFile(false); });
             file.DropDownItems.Add("Save &As...", null, delegate { SaveFile(true); });
             file.DropDownItems.Add(new ToolStripSeparator());
@@ -115,6 +128,17 @@ namespace EasyUO.App
             script.DropDownItems.Add("Step &Over", null, delegate { Step(Executor.StepOver); });
             script.DropDownItems.Add("Step O&ut", null, delegate { Step(Executor.StepOut); });
 
+            ToolStripMenuItem tools = new ToolStripMenuItem("&Tools");
+            ToolStripMenuItem dontMoveCursor = new ToolStripMenuItem("&Don't Move Cursor");
+            dontMoveCursor.CheckOnClick = true;
+            dontMoveCursor.Checked = settings.DontMoveCursor;
+            dontMoveCursor.CheckedChanged += delegate
+            {
+                settings.DontMoveCursor = dontMoveCursor.Checked;
+                Interpreter.MCDefault = !dontMoveCursor.Checked;
+            };
+            tools.DropDownItems.Add(dontMoveCursor);
+
             ToolStripMenuItem help = new ToolStripMenuItem("&Help");
             help.DropDownItems.Add("&About", null, delegate
             {
@@ -129,6 +153,7 @@ namespace EasyUO.App
             menu.Items.Add(file);
             menu.Items.Add(edit);
             menu.Items.Add(script);
+            menu.Items.Add(tools);
             menu.Items.Add(help);
             MainMenuStrip = menu;
             Controls.Add(menu);
@@ -336,6 +361,7 @@ namespace EasyUO.App
             if (findForm == null || findForm.IsDisposed)
             {
                 findForm = new FindReplaceForm(this);
+                findForm.LoadSettings(settings);
             }
 
             if (replace)
@@ -809,12 +835,63 @@ namespace EasyUO.App
                     document = ActiveDocument;
                 }
 
-                document.Path = dialog.FileName;
-                document.Name = Path.GetFileName(dialog.FileName);
-                document.Page.Text = document.Name;
-                document.Editor.Text = Latin1.ToDisplayText(
-                    Latin1.FromUtf8Text(File.ReadAllText(dialog.FileName, Encoding.UTF8)));
+                LoadDocument(document, dialog.FileName);
+                RememberRecent(dialog.FileName);
             }
+        }
+
+        private void BuildReopenMenu(ToolStripMenuItem reopen)
+        {
+            reopen.DropDownItems.Clear();
+
+            if (recentFiles.Count == 0)
+            {
+                ToolStripMenuItem none = new ToolStripMenuItem("(none)");
+                none.Enabled = false;
+                reopen.DropDownItems.Add(none);
+                return;
+            }
+
+            for (int i = 0; i < recentFiles.Count; i++)
+            {
+                string path = recentFiles[i];
+                ToolStripMenuItem item = new ToolStripMenuItem("&" + (i + 1) + " " + path);
+                item.Click += delegate { OpenRecent(path); };
+                reopen.DropDownItems.Add(item);
+            }
+        }
+
+        private void OpenRecent(string path)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                NewTab();
+                document = ActiveDocument;
+            }
+
+            LoadDocument(document, path);
+            RememberRecent(path);
+        }
+
+        private static void LoadDocument(ScriptDocument document, string path)
+        {
+            document.Path = path;
+            document.Name = Path.GetFileName(path);
+            document.Page.Text = document.Name;
+            document.Editor.Text = Latin1.ToDisplayText(
+                Latin1.FromUtf8Text(File.ReadAllText(path, Encoding.UTF8)));
+        }
+
+        private void RememberRecent(string path)
+        {
+            RecentFiles.Add(recentFiles, path);
+            settings.Reopen = RecentFiles.Store(recentFiles);
         }
 
         private void SaveFile(bool saveAs)
@@ -1083,6 +1160,12 @@ namespace EasyUO.App
                 }
             }
 
+            if (findForm != null && !findForm.IsDisposed)
+            {
+                findForm.SaveSettings(settings);
+            }
+
+            settings.Dispose();
             clientPicker.Dispose();
             base.OnFormClosed(e);
         }

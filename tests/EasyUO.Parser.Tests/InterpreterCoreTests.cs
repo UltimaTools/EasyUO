@@ -152,6 +152,28 @@ namespace EasyUO.Parser.Tests
         }
 
         /// <summary>
+        /// #Opts is the app setting's other face: Tools &gt; Don't Move Cursor checked means
+        /// SYS_DMC_EXEC_SEND, unchecked means SYS_EXEC_SEND.
+        /// </summary>
+        [Test]
+        public void The_opts_variable_follows_the_move_cursor_setting()
+        {
+            bool saved = Interpreter.MCDefault;
+            try
+            {
+                Interpreter.MCDefault = true;
+                Assert.That(interpreter.GetVar("#Opts"), Is.EqualTo("SYS_EXEC_SEND"));
+
+                Interpreter.MCDefault = false;
+                Assert.That(interpreter.GetVar("#Opts"), Is.EqualTo("SYS_DMC_EXEC_SEND"));
+            }
+            finally
+            {
+                Interpreter.MCDefault = saved;
+            }
+        }
+
+        /// <summary>
         /// The port-addition and state variables are in the same sorted table as the original
         /// names; a missing entry would answer N/A here.
         /// </summary>

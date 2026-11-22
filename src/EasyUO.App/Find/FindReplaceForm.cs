@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using EasyUO.App.Settings;
 
 namespace EasyUO.App.Find
 {
@@ -9,7 +10,7 @@ namespace EasyUO.App.Find
     /// The app's Find/Replace window. The search itself is <see cref="FindEngine"/>; the app
     /// shell owns the editor state and performs the selection and replacement through the
     /// methods on <see cref="MainForm"/> that this form calls. The window is non-modal and
-    /// remembers its find/replace history for the session.
+    /// remembers its options and find/replace history in the app's registry settings.
     /// </summary>
     public sealed class FindReplaceForm : Form
     {
@@ -107,6 +108,70 @@ namespace EasyUO.App.Find
         public FindSettings CurrentSettings
         {
             get { return Settings(); }
+        }
+
+        /// <summary>
+        /// Restores the options and both histories, as <c>eufinddlg.pas</c> does when it is
+        /// created. The first entry of each history becomes the box's text.
+        /// </summary>
+        public void LoadSettings(AppSettings settings)
+        {
+            findHistory.Clear();
+            replaceHistory.Clear();
+            LoadHistory(findHistory, settings.FindHistory);
+            LoadHistory(replaceHistory, settings.ReplaceHistory);
+
+            if (findHistory.Count > 0)
+            {
+                findBox.Text = findHistory[0];
+            }
+
+            if (replaceHistory.Count > 0)
+            {
+                replaceBox.Text = replaceHistory[0];
+            }
+
+            SyncHistory(findBox, findHistory);
+            SyncHistory(replaceBox, replaceHistory);
+
+            int bits = settings.FindOptions;
+            matchCase.Checked = (bits & 1) != 0;
+            wholeWord.Checked = (bits & 2) != 0;
+            regularExpression.Checked = (bits & 4) != 0;
+            wrapAround.Checked = (bits & 8) != 0;
+        }
+
+        /// <summary>
+        /// Saves the options and histories when the app closes. Bit 16 is the Pascal dialog's
+        /// prompt-on-replace, which this one does not have; keeping it means the two apps can
+        /// share the key without clearing a setting the other still uses.
+        /// </summary>
+        public void SaveSettings(AppSettings settings)
+        {
+            int bits = settings.FindOptions & 16;
+            if (matchCase.Checked)
+            {
+                bits |= 1;
+            }
+
+            if (wholeWord.Checked)
+            {
+                bits |= 2;
+            }
+
+            if (regularExpression.Checked)
+            {
+                bits |= 4;
+            }
+
+            if (wrapAround.Checked)
+            {
+                bits |= 8;
+            }
+
+            settings.FindOptions = bits;
+            settings.FindHistory = string.Join("\n", findHistory);
+            settings.ReplaceHistory = string.Join("\n", replaceHistory);
         }
 
         private void Open(bool replace)
@@ -314,6 +379,25 @@ namespace EasyUO.App.Find
             radio.AutoSize = true;
             radio.Checked = selected;
             parent.Controls.Add(radio);
+        }
+
+        private static void LoadHistory(List<string> history, string stored)
+        {
+            if (string.IsNullOrEmpty(stored))
+            {
+                return;
+            }
+
+            string[] lines = stored.Split(
+                new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+
+            for (int i = 0; i < lines.Length && history.Count < FindEngine.MaxHistory; i++)
+            {
+                if (!history.Contains(lines[i]))
+                {
+                    history.Add(lines[i]);
+                }
+            }
         }
 
         private static void SyncHistory(ComboBox box, List<string> history)
