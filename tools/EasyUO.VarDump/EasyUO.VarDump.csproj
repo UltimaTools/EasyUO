@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>EUOVarDump</AssemblyName>
+    <RootNamespace>EasyUO.VarDump</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EasyUO.Parser\EasyUO.Parser.csproj" />
+  </ItemGroup>
+
+  <!--
+    A live diagnostic, not a shipped tool: it attaches the real interpreter to the
+    selected client and prints every # variable as JSON, so a comparison against
+    another client view (NeoUO's remote port) uses exactly the values a script sees.
+  -->
+
+</Project>

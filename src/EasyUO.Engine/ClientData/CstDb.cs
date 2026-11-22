@@ -71,6 +71,13 @@ namespace EasyUO.Engine.ClientData
         /// <summary>The attached build is a relocatable (DYNAMIC_BASE) exe.</summary>
         private bool modern;
 
+        /// <summary>
+        /// In the journal layout detected for 7.0.98.1, the encoding field is a 1-for-Unicode
+        /// flag at <c>B_JKIND</c>, not the older <c>$12</c> type code. False until that layout is
+        /// proven on the attached client, and false for every layout the tables describe.
+        /// </summary>
+        private bool journalUnicodeIsFlag;
+
         /// <summary>Creates the table in its empty state, exactly as <c>TCstDB.Create</c> did.</summary>
         public CstDb()
         {
@@ -119,6 +126,7 @@ namespace EasyUO.Engine.ClientData
                     imageDelta = 0;
                     imgBase = LinkImageBase;
                     modern = false;
+                    journalUnicodeIsFlag = false;
                     return;
                 }
 
@@ -129,6 +137,7 @@ namespace EasyUO.Engine.ClientData
                 }
 
                 Array.Clear(values, 0, values.Length);
+                journalUnicodeIsFlag = false;
 
                 // Oldest first, so a newer delta overwrites an older value for the same field.
                 for (int i = CstDbTables.Milestones.Length - 1; i >= milestone; i--)
@@ -162,11 +171,82 @@ namespace EasyUO.Engine.ClientData
                 }
 
                 ScanMemory(processHandle, CstDbTables.Milestones[milestone].NormVersion, info);
+                DetectJournalLayout(processHandle);
             }
             finally
             {
                 sync.EndWrite();
             }
+        }
+
+        /// <summary>
+        /// The 7.0.98.1 client walks an inline-text journal even though no table row says so, and
+        /// its fields are not the 7.0.108.0 ones either: colour at +$800, an encoding flag at
+        /// +$80C (1 means UTF-16), and the next node at +$818. The old layout would read the
+        /// pointer at +0 as text and stop at the first node.
+        ///
+        /// Rather than trust a version string, look at the newest node: inline text starts with a
+        /// printable byte, while the old record starts with a text pointer and keeps its next
+        /// node at +$1C. The candidate next node must also point back through its own +$814
+        /// link, which an unrelated dword at +$818 on an old record will not do.
+        /// </summary>
+        private void DetectJournalLayout(uint processHandle)
+        {
+            if (values[(int)ClientConstant.F_JOURNALDIRECT] == 1)
+            {
+                return;
+            }
+
+            uint journalPointer = Rebased(ClientConstant.C_JOURNALPTR);
+            if (journalPointer == 0)
+            {
+                return;
+            }
+
+            uint node = ReadDword(processHandle, journalPointer);
+            if (node == 0)
+            {
+                return;
+            }
+
+            byte[] head = new byte[2];
+            if (!ProcessMemory.ReadMem(processHandle, node, head))
+            {
+                return;
+            }
+
+            bool inlineText = (head[0] >= 0x20 && head[0] <= 0x7E)
+                || (head[0] != 0 && head[1] == 0);
+            if (!inlineText)
+            {
+                return;
+            }
+
+            // The old record's next node is at +$1C. A non-zero pointer there is decisive:
+            // this is the layout every milestone table describes.
+            if (ReadDword(processHandle, unchecked(node + 0x1C)) != 0)
+            {
+                return;
+            }
+
+            uint next = ReadDword(processHandle, unchecked(node + 0x818));
+            if (next == 0 || ReadDword(processHandle, unchecked(next + 0x814)) != node)
+            {
+                return;
+            }
+
+            uint colour = ReadDword(processHandle, unchecked(node + 0x800));
+            uint kind = ReadDword(processHandle, unchecked(node + 0x80C));
+            if (colour > 0xFFFF || kind > 1)
+            {
+                return;
+            }
+
+            values[(int)ClientConstant.B_JCOL] = 0x800;
+            values[(int)ClientConstant.B_JKIND] = 0x80C;
+            values[(int)ClientConstant.B_JNEXTPTR] = 0x818;
+            values[(int)ClientConstant.F_JOURNALDIRECT] = 1;
+            journalUnicodeIsFlag = true;
         }
 
         /// <summary>Load address of the attached client's exe; the event cave lives near it.</summary>
@@ -1036,6 +1116,15 @@ namespace EasyUO.Engine.ClientData
         public uint FJOURNALDIRECT
         {
             get { sync.BeginRead(); try { return Raw(ClientConstant.F_JOURNALDIRECT); } finally { sync.EndRead(); } }
+        }
+
+        /// <summary>
+        /// True when a detected inline journal stores Unicode as the value 1 in <c>B_JKIND</c>
+        /// rather than the older <c>$12</c> type code. See <see cref="DetectJournalLayout"/>.
+        /// </summary>
+        public bool JOURNALUNICODEISFLAG
+        {
+            get { sync.BeginRead(); try { return journalUnicodeIsFlag; } finally { sync.EndRead(); } }
         }
 
         public uint FSENDTHISCALL

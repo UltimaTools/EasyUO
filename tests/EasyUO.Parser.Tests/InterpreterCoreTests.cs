@@ -207,6 +207,13 @@ namespace EasyUO.Parser.Tests
         [Test]
         public void No_client_means_no_client_count()
         {
+            // The shared poller sees the real desktop, so this is only a no-client test when
+            // no UO client happens to be running on the machine.
+            if (interpreter.UOSel.Cnt != 0)
+            {
+                Assert.Ignore("a live UO client is attached; this test needs the no-client state");
+            }
+
             Assert.That(interpreter.GetVar("#CliCnt"), Is.EqualTo("0"));
             Assert.That(interpreter.GetVar("#CliNr"), Is.EqualTo("0"));
         }

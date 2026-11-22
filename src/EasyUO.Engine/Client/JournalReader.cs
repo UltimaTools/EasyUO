@@ -21,13 +21,13 @@ namespace EasyUO.Engine.Client
     /// where the previous scan started, which is why the reference is part of the state rather than
     /// a returned value.
     ///
-    /// Two layouts. The original 7.0.x one keeps 32-byte records whose text pointer is at +0, the
-    /// colour at +4, the kind at +8 and the next node at +28; a kind of <c>$12</c> means the text
-    /// is UTF-16, and only its low bytes are kept -- the same byte handling the Pascal notes
-    /// describe as inherited, so non-Latin-1 text is already lost before it reaches the script. The
-    /// layout added for client 7.0.108.0+ keeps the text inline at the node's own start with full
-    /// 32-bit colour and kind and the chain at <c>B_JNEXTPTR</c>; <c>Cst.FJOURNALDIRECT</c> says
-    /// which.
+    /// The older layout keeps 32-byte records whose text pointer is at +0, the colour at +4, the
+    /// kind at +8 and the next node at +28; a kind of <c>$12</c> means the text is UTF-16, and only
+    /// its low bytes are kept -- the same byte handling the Pascal notes describe as inherited, so
+    /// non-Latin-1 text is already lost before it reaches the script. The inline layout keeps the
+    /// text at the node's own start with full 32-bit colour and kind and the chain at
+    /// <c>B_JNEXTPTR</c>; <c>Cst.FJOURNALDIRECT</c> says which. The 7.0.98.1 inline layout stores
+    /// its Unicode flag differently, which <c>Cst.JOURNALUNICODEISFLAG</c> announces.
     /// </summary>
     public sealed class JournalReader
     {
@@ -103,7 +103,11 @@ namespace EasyUO.Engine.Client
                 uint kind = memory.ReadU32(node + memory.Cst.BJKIND);
                 memory.Read(node, raw, raw.Length);
 
-                Lines.Add(new JournalLine { Text = TextOf(raw, kind), Colour = colour });
+                Lines.Add(new JournalLine
+                {
+                    Text = TextOf(raw, kind, memory.Cst.JOURNALUNICODEISFLAG),
+                    Colour = colour,
+                });
                 node = memory.ReadU32(node + memory.Cst.BJNEXTPTR);
                 i++;
             }
@@ -138,7 +142,7 @@ namespace EasyUO.Engine.Client
                 byte kind = record[8];
 
                 memory.Read(position, raw, raw.Length);
-                Lines.Add(new JournalLine { Text = TextOf(raw, kind), Colour = colour });
+                Lines.Add(new JournalLine { Text = TextOf(raw, kind, false), Colour = colour });
                 next = BitConverter.ToUInt32(record, RecordNext);
                 i++;
             }
@@ -151,15 +155,17 @@ namespace EasyUO.Engine.Client
 
         /// <summary>
         /// The NUL-terminated text of a raw entry: the last two bytes are forced to zero, and a
-        /// kind of <c>$12</c> means UTF-16, of which only the low byte of each character is kept --
-        /// the original's inherited byte handling, preserved because the script saw those bytes.
+        /// kind of <c>$12</c> -- or <c>1</c> on the 7.0.98.1 layout, where the field is a plain
+        /// Unicode flag -- means UTF-16, of which only the low byte of each character is kept.
+        /// That is the original's inherited byte handling, preserved because the script saw those
+        /// bytes.
         /// </summary>
-        private static string TextOf(byte[] raw, uint kind)
+        private static string TextOf(byte[] raw, uint kind, bool unicodeIsFlag)
         {
             raw[0xFE] = 0;
             raw[0xFF] = 0;
 
-            if (kind == 0x12)
+            if (unicodeIsFlag ? kind == 1 : kind == 0x12)
             {
                 for (int j = 0; j < 0x80; j++)
                 {

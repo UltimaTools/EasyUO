@@ -48,6 +48,26 @@ the first running client when a script starts.
    with the Pascal updater's output.
 3. If the client runs elevated, the one-time access warning should appear.
 
+## Comparing variables with NeoUO
+
+`tools/EasyUO.VarDump` attaches the real interpreter to the selected client and prints every
+`#` variable as JSON. It uses the same `GetVarDump` call the editor's variable pane uses, so it
+shows what a script sees:
+
+```powershell
+dotnet run --project tools/EasyUO.VarDump -c Release -- --client 1 --pretty
+```
+
+`--run script.euo` runs one script first (`halt` ends it), which is useful for exercising
+`SCANJOURNAL`, `FINDITEM`, `EVENT` and the like before the dump. `--rawstat` adds the raw status
+block and journal-chain words for diagnosing a layout no table row describes.
+
+For a cross-check, run the NeoUO client's remote-port driver against the same client and compare
+its `Player` values with the dump. The 7.0.98.1 status window, NeoUO's `Player` view and the dump
+agreed on position, serial, name, body, sex, Str/Dex/Int, HP/Stam/Mana and their maximums,
+weight, gold, AR, stat cap, followers, resists, luck, damage, tithing, shard and backpack/mount
+ids.
+
 ## Known gaps to watch for
 
 - MENU 1.6 has ten exact report probes green; nine report probes and the geometry/pixel replay are

@@ -285,6 +285,14 @@ namespace EasyUO.Parser.Script
                         result = comm.SendHeader;
                         break;
 
+                    case 531:
+                        result = UIntToStr(SysMsgCol);
+                        break;
+
+                    case 532:
+                        result = UOVar.CliTitle;
+                        break;
+
                     default:
                         // A client-backed name; the second switch below reads it when a client
                         // is selected, and the original's N/A is what remains otherwise.
