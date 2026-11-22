@@ -36,6 +36,9 @@ public static class UoSmoke
     [DllImport(Dll, EntryPoint = "_UOGetTop@4", CallingConvention = CallingConvention.StdCall)]
     public static extern int GetTop(IntPtr handle);
 
+    [DllImport(Dll, EntryPoint = "_UOInsert@8", CallingConvention = CallingConvention.StdCall)]
+    public static extern void Insert(IntPtr handle, int index);
+
     [DllImport(Dll, EntryPoint = "_UOGetType@8", CallingConvention = CallingConvention.StdCall)]
     public static extern int GetType(IntPtr handle, int index);
 
@@ -225,6 +228,15 @@ try {
     [UoSmoke]::PushInteger($handle, 2)
     [UoSmoke]::Remove($handle, 1)
     Assert-That ([UoSmoke]::GetInteger($handle, 1) -eq 2) 'Remove'
+
+    [UoSmoke]::SetTop($handle, 0)
+    [UoSmoke]::PushInteger($handle, 1)
+    [UoSmoke]::PushInteger($handle, 2)
+    [UoSmoke]::PushInteger($handle, 3)
+    [UoSmoke]::Insert($handle, 1)
+    Assert-That ([UoSmoke]::GetInteger($handle, 1) -eq 3) 'Insert moved the top'
+    Assert-That ([UoSmoke]::GetInteger($handle, 2) -eq 1) 'Insert kept the first'
+    Assert-That ([UoSmoke]::GetInteger($handle, 3) -eq 2) 'Insert kept the second'
 
     Write-Output "uo.dll: Version=$version, Query commands=$commands, types/strings/marker/Type/Get OK"
 }
