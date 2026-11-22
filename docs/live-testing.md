@@ -70,8 +70,9 @@ ids.
 
 ## Known gaps to watch for
 
-- MENU 1.6 has ten exact report probes green; nine report probes and the geometry/pixel replay are
-  still open. Focus first on the common controls and scripts, not every 1.6 edge case.
+- MENU 1.6 has eighteen exact report probes green; the `duplicates` click probe and the
+  geometry/pixel replay are still open. Focus first on the common controls and scripts, not every
+  1.6 edge case.
 - The app is a functional editor, not the finished Pascal main window: syntax highlighting, find,
   completion and settings are missing.
 - The designer has text editing and live preview, not the canvas or inspector.

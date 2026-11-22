@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using Thread = System.Threading.Thread;
 using System.Windows.Forms;
 using EasyUO.Common.Graphics;
@@ -745,7 +746,12 @@ namespace EasyUO.Menu
             form.MaximizeBox = false;
             form.Left = x;
             form.Top = y;
-            form.ClientSize = new Size(Math.Max(0, width) + 10, Math.Max(0, height) + 10);
+
+            // 1.6's form minimum is 130x33 client pixels; a tiny or negative size clamps up
+            // before the 10-pixel frame allowance is added.
+            form.ClientSize = new Size(
+                Math.Max(130, Math.Max(0, width) + 10),
+                Math.Max(33, Math.Max(0, height) + 10));
             clientSizes[form] = form.ClientSize;
             form.Text = caption;
             form.FormClosing += delegate(object sender, FormClosingEventArgs e)
@@ -801,19 +807,34 @@ namespace EasyUO.Menu
             button.Height = height;
             ApplyDefaults(button);
             button.Parent = DefaultBox();
-            button.Click += delegate { menuButton = Latin1.AsciiLower(name); };
             created.Add(button);
-            SetCaption(AddCtrl(button, name, MtButton), button, text);
+
+            Item registered = AddCtrl(button, name, MtButton);
+            if (registered != null)
+            {
+                // A duplicate button stays on screen but is not in the registry; a click on it
+                // records nothing.
+                button.Click += delegate { menuButton = Latin1.AsciiLower(name); };
+            }
+
+            SetCaption(registered, button, text);
         }
 
         private void EditCreate(string name, int x, int y, int width, string text)
         {
             MenuEdit edit = new MenuEdit();
+
+            // A single-line TextBox otherwise re-measures its height from the font and ignores
+            // an explicit setprop height; VCL's TEdit keeps the height the script asked for.
+            edit.AutoSize = false;
             edit.Left = x;
             edit.Top = y;
             edit.Width = width;
             edit.Text = text;
             ApplyDefaults(edit);
+
+            // VCL TCustomEdit.AdjustHeight: the font's line height plus eight border pixels.
+            edit.Height = edit.Font.Height + 8;
             edit.Parent = DefaultBox();
             created.Add(edit);
             AddCtrl(edit, name, MtEdit);
@@ -877,6 +898,11 @@ namespace EasyUO.Menu
             combo.Tag = -1;
             combo.SelectedIndexChanged += delegate { combo.Tag = combo.SelectedIndex; };
             ApplyDefaults(combo);
+
+            // WinForms reports 23 for the default 10 pt combo; VCL's TComboBox is two pixels
+            // taller. Keep the script-visible height in step with the golden without changing
+            // the native drop-down control's own height.
+            comboHeights[combo] = combo.Height + 2;
             combo.Parent = DefaultBox();
             created.Add(combo);
             AddCtrl(combo, name, MtCombo);
@@ -1038,6 +1064,34 @@ namespace EasyUO.Menu
         /// VCL's TCustomLabel.AdjustBounds: measure the caption with the label's font, then set
         /// the bounds to the measured rectangle; a right-aligned label keeps its right edge.
         /// </summary>
+        [StructLayout(LayoutKind.Sequential)]
+        private struct DrawTextRect
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        private const uint DtCalcRect = 0x0400;
+        private const uint DtExpandTabs = 0x0040;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int DrawTextW(
+            IntPtr hdc, string text, int length, ref DrawTextRect rect, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr window, IntPtr hdc);
+
+        [DllImport("gdi32.dll")]
+        private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+
+        [DllImport("gdi32.dll")]
+        private static extern bool DeleteObject(IntPtr obj);
+
         private static void FitText(Label label)
         {
             string text = label.Text;
@@ -1046,19 +1100,33 @@ namespace EasyUO.Menu
                 text += " ";
             }
 
-            Size measured = TextRenderer.MeasureText(
-                text,
-                label.Font,
-                new Size(10000, 10000),
-                TextFormatFlags.ExpandTabs);
+            // The same measurement the VCL label's AdjustBounds uses: DrawText on the screen
+            // with the label's own font, DT_CALCRECT, no word break for a plain label.
+            DrawTextRect rect = new DrawTextRect { Left = 0, Top = 0, Right = 10000, Bottom = 10000 };
+            IntPtr dc = GetDC(IntPtr.Zero);
+            IntPtr font = label.Font.ToHfont();
+            IntPtr old = SelectObject(dc, font);
 
+            try
+            {
+                DrawTextW(dc, text, text.Length, ref rect, DtCalcRect | DtExpandTabs);
+            }
+            finally
+            {
+                SelectObject(dc, old);
+                DeleteObject(font);
+                ReleaseDC(IntPtr.Zero, dc);
+            }
+
+            int width = Math.Max(1, rect.Right - rect.Left);
+            int height = Math.Max(1, rect.Bottom - rect.Top);
             int left = label.Left;
             if (label.TextAlign == ContentAlignment.TopRight)
             {
-                left += label.Width - measured.Width;
+                left += label.Width - width;
             }
 
-            label.SetBounds(left, label.Top, Math.Max(1, measured.Width), Math.Max(1, measured.Height));
+            label.SetBounds(left, label.Top, width, height);
         }
 
         private void ComboListAdd(string name, string text)
@@ -1172,8 +1240,10 @@ namespace EasyUO.Menu
             visibility.Clear();
             tooltips.Clear();
             clientSizes.Clear();
+            comboHeights.Clear();
             fallbackNames.Clear();
             menuButton = string.Empty;
+            strRes = string.Empty;
         }
 
         private void Delete(Control control)

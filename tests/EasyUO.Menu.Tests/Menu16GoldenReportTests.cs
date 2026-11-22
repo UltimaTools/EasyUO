@@ -22,32 +22,33 @@ namespace EasyUO.Menu.Tests
             "defaults",
             "defaults_stack",
             "font",
+            "forms",
             "get_set",
             "hide_clear",
-            "window",
-            "delete",
-            "delete_form0",
-            "align",
-            "shapes",
-        };
-
-        /// <summary>
-        /// Probes whose report still differs. They are kept here, explicit, so the difference is
-        /// runnable without making the normal suite red while the remaining VCL fitting rules are
-        /// ported: the duplicate-form/orphan registration, clBtnFace width clamping, tooltip and
-        /// visibility edge cases, and the 130-pixel form minimum.
-        /// </summary>
-        private static readonly string[] PendingProbes =
-        {
-            "forms",
             "parent",
             "props_get",
             "props_set",
             "restart",
+            "shapes",
             "stale",
             "validation",
-            "duplicates",
+            "window",
+            "delete",
+            "delete_form0",
+            "align",
             "panels_radio",
+        };
+
+        /// <summary>
+        /// Probes whose report cannot be replayed without interaction. They are kept explicit so
+        /// the normal suite stays green; the engine-side behaviour is covered by the control tests.
+        /// </summary>
+        private static readonly string[] PendingProbes =
+        {
+            // The recording contains a click on an unreachable duplicate button. The report
+            // replay has no way to inject that click; the engine's no-op handler is in
+            // ButtonCreate. The geometry/pixel replay will exercise it with a real click.
+            "duplicates",
         };
 
         [TestCaseSource(nameof(Probes))]

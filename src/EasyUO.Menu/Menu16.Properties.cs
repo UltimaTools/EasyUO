@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using EasyUO.Common.Graphics;
@@ -67,6 +68,13 @@ namespace EasyUO.Menu
         };
 
         private string strRes = string.Empty;
+
+        /// <summary>
+        /// A WinForms ComboBox fixes its own height from the font. 1.6's TComboBox does not, so
+        /// keep the script's requested height and answer GETPROP from it; the visual height stays
+        /// the system one.
+        /// </summary>
+        private readonly Dictionary<Control, int> comboHeights = new Dictionary<Control, int>();
 
         private static int FindProp(string name, int kind)
         {
@@ -168,7 +176,11 @@ namespace EasyUO.Menu
                     break;
 
                 case PiHeight:
-                    intValue = control == null ? 0 : control.Height;
+                    intValue = control == null
+                        ? 0
+                        : control is ComboBox && comboHeights.TryGetValue(control, out int comboHeight)
+                            ? comboHeight
+                            : control.Height;
                     break;
 
                 case PiLeft:
@@ -176,7 +188,16 @@ namespace EasyUO.Menu
                     break;
 
                 case PiParent:
-                    strRes = NameOf(kind == MtDefault ? defaults.Parent : ParentOf(control));
+                    // NameOf fails for an unregistered parent (a duplicate form, a surface
+                    // panel, a deleted default parent). The original leaves the previous StrRes
+                    // in place then, which is why a later GETPROP can answer an older name.
+                    string parentName = RegisteredNameOf(
+                        kind == MtDefault ? defaults.Parent : ParentOf(control));
+                    if (parentName.Length > 0)
+                    {
+                        strRes = parentName;
+                    }
+
                     break;
 
                 case PiCaption:
@@ -207,10 +228,24 @@ namespace EasyUO.Menu
                     break;
 
                 case PiVisible:
-                    boolValue = control != null
-                        && (visibility.TryGetValue(control, out bool own)
-                            ? own
-                            : control.Visible);
+                    if (kind == MtDefault)
+                    {
+                        boolValue = true;
+                    }
+                    else if (control is Form form)
+                    {
+                        // A window's own shown/hidden state, not a child control's.
+                        boolValue = visibility.TryGetValue(form, out bool formVisible)
+                            ? formVisible
+                            : form.Visible;
+                    }
+                    else if (control != null)
+                    {
+                        // VCL's C.Visible is the control's own flag; a label in a hidden form
+                        // still reads visible. Only an explicit setprop changes it.
+                        boolValue = !visibility.TryGetValue(control, out bool own) || own;
+                    }
+
                     break;
 
                 case PiClientWidth:
@@ -353,7 +388,11 @@ namespace EasyUO.Menu
                     break;
 
                 case PiHeight:
-                    if (control != null)
+                    if (control is ComboBox)
+                    {
+                        comboHeights[control] = value;
+                    }
+                    else if (control != null)
                     {
                         control.Height = Math.Max(0, value);
                     }
@@ -605,6 +644,17 @@ namespace EasyUO.Menu
             }
 
             return fallbackNames.TryGetValue(control, out string name) ? name : string.Empty;
+        }
+
+        /// <summary>
+        /// The original NameOf: only controls still in the registry have names. The fallback map
+        /// exists for the designer; a duplicate form or a deleted default parent is nameless to
+        /// a script, which is what makes GETPROP parent keep its previous string result.
+        /// </summary>
+        private string RegisteredNameOf(Control control)
+        {
+            Item item = control == null ? null : Find(control);
+            return item != null ? item.Name : string.Empty;
         }
 
         private string CaptionOf(Item item, Control control)

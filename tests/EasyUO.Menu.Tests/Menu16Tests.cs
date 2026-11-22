@@ -62,6 +62,46 @@ namespace EasyUO.Menu.Tests
         }
 
         [Test]
+        public void The_default_parent_follows_forms_panels_and_duplicate_names()
+        {
+            Run("MENU FORM f1 50 60 200 100 Form One");
+            Run("MENU GETPROP f1 left");
+            Run("MENU GETPROP f1 top");
+            Run("MENU GETPROP f1 width");
+            Run("MENU GETPROP f1 height");
+            Run("MENU GETPROP f1 text");
+            Run("MENU GETPROP f1 visible");
+            Run("MENU GETDEF parent");
+            Assert.That(menu.DefaultParentName, Is.EqualTo("f1"), "after first form");
+            Run("MENU BUTTON fb 10 10 60 20 FB");
+            Run("MENU GETPROP fb parent");
+            Run("MENU FORM f1 400 60 200 100 Form Dup");
+            Run("MENU GETDEF parent");
+            Assert.That(menu.DefaultParentName, Is.EqualTo("f1"), "after duplicate form");
+            Run("MENU EDIT e1 10 10 100 inDup");
+            Run("MENU GETPROP e1 parent");
+            Run("MENU SETPROP f1 visible #true");
+            Run("MENU PANEL p1 10 40 150 50");
+            Run("MENU GETDEF parent");
+            Assert.That(menu.DefaultParentName, Is.EqualTo("p1"), "after panel");
+        }
+
+        [Test]
+        public void An_edit_keeps_an_explicit_height_through_font_and_parent_changes()
+        {
+            Run("MENU EDIT ed 10 10 70 x");
+            Run("MENU SETPROP ed fontsize 14");
+            Run("MENU SETPROP ed fontstyle 5");
+            Run("MENU SETPROP ed height 33");
+            Run("MENU GETPROP ed height");
+            Assert.That(menu.MenuRes, Is.EqualTo("33"), "before reparent");
+            Run("MENU PANEL pn 0 0 80 40");
+            Run("MENU SETPROP ed parent pn");
+            Run("MENU GETPROP ed height");
+            Assert.That(menu.MenuRes, Is.EqualTo("33"), "after reparent");
+        }
+
+        [Test]
         public void A_text_label_is_fitted_to_its_caption()
         {
             Run("MENU TEXT label 5 5 hello");
