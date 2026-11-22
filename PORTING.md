@@ -263,7 +263,7 @@ two version fingerprints and a real attach -- is exercised live.
 ### Where the port had got to
 
 `common/`, the whole `uo/` engine, seventeen parser units and the first interpreter slice are
-ported and green (872 tests). The interpreter now has its state, `Clear`, the line engine, the
+ported and green (903 tests). The interpreter now has its state, `Clear`, the line engine, the
 variable table, SET/HALT, the control-flow pass (IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/
 RETURN, CALL, EXIT, DELETEVAR and namespaces), the text/waiting pass (STR, WAIT/WAITFOR/SLEEP,
 LINESPERCYCLE, ONHOTKEY), the SQL command end to end, and the OS wrappers (DISPLAY, EXECUTE,
@@ -284,7 +284,9 @@ now opens/saves scripts and previews them through the real 1.6 engine, and its h
 ported and tested: the document model and type tables (`Menu.Design/MdModel`, `MdTypes`), the
 canvas geometry (`MdGeometry`), the interpreter-faithful line reader (`MdScript`), the script
 generator (`MdGenerate`) and the script importer (`MdImport`, which replays the lines through a
-real `Menu16`). Its canvas and property inspector are still to come. The Updater has its real scan window. The live-client side of the new group is
+real `Menu16`), the canvas engine and preview (`MdEngine`), designer files (`MdFile`) and the
+property inspector's headless value handling (`MdProperties`). Its canvas window and inspector
+window are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`
 and the unit is independently testable; its interpreter-driven cases can follow as `SqlProc`
 lands.
