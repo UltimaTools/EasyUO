@@ -18,10 +18,10 @@ namespace EasyUO.App
     /// <summary>
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>. Syntax
-    /// highlighting, Find/Replace, Ctrl+Space completion, the call-stack panel and the
-    /// registry-backed settings (the move-cursor flag, Find's options/history, the recent-file
-    /// list and the panel's visibility) are in; the toolbar icons and breakpoint commands are
-    /// still to come.
+    /// highlighting, Find/Replace, Ctrl+Space completion, the call-stack panel, the breakpoint
+    /// commands and the registry-backed settings (the move-cursor flag, Find's options/history,
+    /// the recent-file list and the panel's visibility) are in; the toolbar icons are still to
+    /// come.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -35,6 +35,7 @@ namespace EasyUO.App
         private ToolStripMenuItem showCallStack;
         private readonly StatusStrip status = new StatusStrip();
         private readonly ToolStripStatusLabel statusText = new ToolStripStatusLabel();
+        private readonly ToolStripStatusLabel breakpointStatus = new ToolStripStatusLabel();
         private readonly ClientSelector clientPicker = new ClientSelector();
         private ToolStripComboBox clientBox;
         private string clientSignature = string.Empty;
@@ -80,6 +81,7 @@ namespace EasyUO.App
                 RefreshClientPicker();
                 UpdateVariableView();
                 UpdateCallStack();
+                RefreshBreakpoints(ActiveDocument);
             };
             updateTimer.Start();
 
@@ -135,6 +137,20 @@ namespace EasyUO.App
             script.DropDownItems.Add("Step &Into", null, delegate { Step(Executor.StepInto); });
             script.DropDownItems.Add("Step &Over", null, delegate { Step(Executor.StepOver); });
             script.DropDownItems.Add("Step O&ut", null, delegate { Step(Executor.StepOut); });
+            script.DropDownItems.Add(new ToolStripSeparator());
+
+            ToolStripMenuItem toggleBreakpoint =
+                new ToolStripMenuItem("Toggle &Breakpoint", null, delegate { ToggleBreakpoint(); });
+            toggleBreakpoint.ShortcutKeys = Keys.F4;
+            ToolStripMenuItem runToCursor =
+                new ToolStripMenuItem("R&un to Cursor", null, delegate { RunToCursor(); });
+            runToCursor.ShortcutKeys = Keys.F5;
+            script.DropDownItems.Add(toggleBreakpoint);
+            script.DropDownItems.Add(runToCursor);
+            script.DropDownItems.Add(
+                "Breakpoint &Condition...", null, delegate { EditBreakpointCondition(); });
+            script.DropDownItems.Add(
+                "C&lear All Breakpoints", null, delegate { ClearBreakpoints(); });
             script.DropDownItems.Add(new ToolStripSeparator());
 
             showCallStack = new ToolStripMenuItem("Show Call &Stack");
@@ -241,6 +257,9 @@ namespace EasyUO.App
             split.Panel2.Controls.Add(variables);
 
             status.Items.Add(statusText);
+            status.Items.Add(breakpointStatus);
+            breakpointStatus.BorderSides = ToolStripStatusLabelBorderSides.Left;
+            breakpointStatus.Text = "Breakpoints: none";
             statusText.Text = "Ready";
 
             ResizeVariableColumns();
@@ -911,13 +930,22 @@ namespace EasyUO.App
             RememberRecent(path);
         }
 
-        private static void LoadDocument(ScriptDocument document, string path)
+        private void LoadDocument(ScriptDocument document, string path)
         {
             document.Path = path;
             document.Name = Path.GetFileName(path);
             document.Page.Text = document.Name;
             document.Editor.Text = Latin1.ToDisplayText(
                 Latin1.FromUtf8Text(File.ReadAllText(path, Encoding.UTF8)));
+
+            // The tab's executor outlives the file that was open in it; its old line numbers
+            // mean nothing against the new text.
+            if (document.Executor != null)
+            {
+                document.Executor.ClearAllBreakpoints();
+            }
+
+            RefreshBreakpoints(document);
         }
 
         private void RememberRecent(string path)
@@ -964,11 +992,18 @@ namespace EasyUO.App
         private void Run()
         {
             ScriptDocument document = ActiveDocument;
-            if (document == null)
+            if (document != null)
             {
-                return;
+                StartScript(document, 0);
             }
+        }
 
+        /// <summary>
+        /// The shared Run/Run-to-Cursor start path: attach the selected client, wait for the
+        /// worker's first pause, load the editor text, then play (or play to a one-shot line).
+        /// </summary>
+        private void StartScript(ScriptDocument document, int runToLine)
+        {
             try
             {
                 document.EnsureExecutor();
@@ -997,13 +1032,112 @@ namespace EasyUO.App
                 }
 
                 document.Executor.LoadScript(document.Editor.Text);
-                document.Executor.State = Executor.PlayState;
+
+                if (runToLine > 0)
+                {
+                    document.Executor.RunToLine(runToLine);
+                }
+                else
+                {
+                    document.Executor.State = Executor.PlayState;
+                }
+
                 statusText.Text = "Running";
             }
             catch (Exception error)
             {
                 statusText.Text = error.Message;
             }
+        }
+
+        private void ToggleBreakpoint()
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return;
+            }
+
+            document.EnsureExecutor();
+            int line = document.Editor.GetLineFromCharIndex(document.Editor.SelectionStart) + 1;
+            document.Executor.ToggleBreakpoint(line);
+            RefreshBreakpoints(document);
+            statusText.Text = document.Executor.HasBreakpoint(line)
+                ? "Breakpoint at line " + line
+                : "Breakpoint cleared at line " + line;
+        }
+
+        private void RunToCursor()
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document != null)
+            {
+                int line = document.Editor.GetLineFromCharIndex(document.Editor.SelectionStart) + 1;
+                StartScript(document, line);
+            }
+        }
+
+        private void EditBreakpointCondition()
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return;
+            }
+
+            document.EnsureExecutor();
+            int line = document.Editor.GetLineFromCharIndex(document.Editor.SelectionStart) + 1;
+            string condition = Microsoft.VisualBasic.Interaction.InputBox(
+                "Condition for line " + line.ToString()
+                    + " (e.g. %i > 10 -- leave empty for an unconditional breakpoint):",
+                "Breakpoint Condition",
+                document.Executor.BreakpointCondition(line));
+
+            document.Executor.SetBreakpointCondition(line, condition);
+            RefreshBreakpoints(document);
+        }
+
+        private void ClearBreakpoints()
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return;
+            }
+
+            if (document.Executor != null)
+            {
+                document.Executor.ClearAllBreakpoints();
+            }
+
+            RefreshBreakpoints(document);
+        }
+
+        private void RefreshBreakpoints(ScriptDocument document)
+        {
+            List<int> lines = document == null || document.Executor == null
+                ? null
+                : document.Executor.BreakpointLines;
+
+            if (lines == null || lines.Count == 0)
+            {
+                breakpointStatus.Text = "Breakpoints: none";
+                return;
+            }
+
+            lines.Sort();
+            StringBuilder text = new StringBuilder("Breakpoints: ");
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (i > 0)
+                {
+                    text.Append(", ");
+                }
+
+                text.Append(lines[i]);
+            }
+
+            breakpointStatus.Text = text.ToString();
         }
 
         private void Pause()
@@ -1168,7 +1302,10 @@ namespace EasyUO.App
                 }
                 else if (document.Executor.State == Executor.PauseState)
                 {
-                    statusText.Text = "Paused at line " + (document.Executor.CurLine + 1);
+                    int line = document.Executor.BreakLine >= 0
+                        ? document.Executor.BreakLine
+                        : document.Executor.CurLine + 1;
+                    statusText.Text = "Paused at line " + line;
                 }
                 else
                 {

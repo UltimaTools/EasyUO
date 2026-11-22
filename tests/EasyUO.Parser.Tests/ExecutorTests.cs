@@ -160,6 +160,40 @@ namespace EasyUO.Parser.Tests
         }
 
         [Test]
+        public void Breakpoint_lines_are_listed_and_cleared()
+        {
+            executor.ToggleBreakpoint(2);
+            executor.ToggleBreakpoint(4);
+
+            Assert.That(executor.BreakpointLines, Is.EquivalentTo(new[] { 2, 4 }));
+
+            executor.ToggleBreakpoint(2);
+            Assert.That(executor.BreakpointLines, Is.EquivalentTo(new[] { 4 }));
+
+            executor.ClearAllBreakpoints();
+            Assert.That(executor.BreakpointLines, Is.Empty);
+        }
+
+        [Test]
+        public void A_breakpoint_pause_uses_the_breakpoint_line_in_the_call_stack()
+        {
+            executor.LoadScript("SET %a 1\r\nSET %b 2\r\nHALT");
+            executor.ToggleBreakpoint(2);
+            executor.State = Executor.PlayState;
+
+            Assert.That(WaitForVar("%a", "1"), Is.True);
+            Thread.Sleep(300);
+
+            Assert.That(executor.State, Is.EqualTo(Executor.PauseState));
+            Assert.That(executor.BreakLine, Is.EqualTo(2));
+            Assert.That(executor.GetVar("%b"), Is.EqualTo("N/A"));
+            Assert.That(
+                executor.TryGetCallStack(200, out var frames, out int navigable), Is.True);
+            Assert.That(navigable, Is.EqualTo(1));
+            Assert.That(frames[0].Line, Is.EqualTo(2));
+        }
+
+        [Test]
         public void A_breakpoint_pauses_before_its_line_runs()
         {
             executor.LoadScript("SET %a 1\r\nSET %b 2\r\nSET %c 3\r\nHALT");

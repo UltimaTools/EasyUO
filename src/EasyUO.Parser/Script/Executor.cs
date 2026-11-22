@@ -89,6 +89,27 @@ namespace EasyUO.Parser.Script
             get { return breakLine; }
         }
 
+        /// <summary>The user's breakpoint lines, 1-based, without a pending run-to-cursor.</summary>
+        public List<int> BreakpointLines
+        {
+            get
+            {
+                lock (breakLock)
+                {
+                    List<int> lines = new List<int>();
+                    for (int i = 0; i < breaks.Count; i++)
+                    {
+                        if (!breaks[i].OneShot)
+                        {
+                            lines.Add(breaks[i].Line);
+                        }
+                    }
+
+                    return lines;
+                }
+            }
+        }
+
         public bool Paused
         {
             get { return parser.Paused; }
@@ -144,13 +165,15 @@ namespace EasyUO.Parser.Script
 
             try
             {
-                int line = parser.CurLine;
-                if (line < 0)
+                // A breakpoint pauses before the breakpointed line runs, so CurLine is still
+                // the previous line; BreakLine is the mark the Pascal main window uses there.
+                int line = breakLine >= 0 ? breakLine : parser.CurLine + 1;
+                if (line < 1)
                 {
-                    line = 0;
+                    line = 1;
                 }
 
-                frames = CallStackFormat.Format(parser.ScrList, (uint)(line + 1));
+                frames = CallStackFormat.Format(parser.ScrList, (uint)line);
                 navigableCount =
                     parser.ScrList.SubCount((int)parser.ScrList.CallLevel) + 1;
                 return true;
