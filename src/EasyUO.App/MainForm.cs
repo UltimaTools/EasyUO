@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using EasyUO.Common.Text;
+using EasyUO.Engine.Client;
 using EasyUO.Menu;
 using EasyUO.Parser.Script;
 
@@ -23,6 +24,10 @@ namespace EasyUO.App
         private readonly ListView variables = new ListView();
         private readonly StatusStrip status = new StatusStrip();
         private readonly ToolStripStatusLabel statusText = new ToolStripStatusLabel();
+        private readonly ClientSelector clientPicker = new ClientSelector();
+        private ToolStripComboBox clientBox;
+        private string clientSignature = string.Empty;
+        private uint selectedClient = 1;
         private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
 
         private int untitled;
@@ -39,7 +44,11 @@ namespace EasyUO.App
             BuildLayout();
 
             updateTimer.Interval = 250;
-            updateTimer.Tick += delegate { UpdateVariableView(); };
+            updateTimer.Tick += delegate
+            {
+                RefreshClientPicker();
+                UpdateVariableView();
+            };
             updateTimer.Start();
 
             NewTab();
@@ -98,6 +107,19 @@ namespace EasyUO.App
             toolbar.Items.Add(new ToolStripButton("Stop", null, delegate { Stop(); }));
             toolbar.Items.Add(new ToolStripSeparator());
             toolbar.Items.Add(new ToolStripButton("Step", null, delegate { Step(Executor.StepInto); }));
+            toolbar.Items.Add(new ToolStripSeparator());
+            toolbar.Items.Add(new ToolStripLabel("Client:"));
+            clientBox = new ToolStripComboBox();
+            clientBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            clientBox.Width = 260;
+            clientBox.SelectedIndexChanged += delegate
+            {
+                if (clientBox.SelectedIndex >= 0)
+                {
+                    selectedClient = (uint)(clientBox.SelectedIndex + 1);
+                }
+            };
+            toolbar.Items.Add(clientBox);
 
             tabs.Dock = DockStyle.Fill;
 
@@ -238,12 +260,17 @@ namespace EasyUO.App
             {
                 document.EnsureExecutor();
 
-                // Pick the first running client before the script starts. The Pascal app had a
-                // picker; this shell currently has one client slot and takes the first one.
+                // Attach the selected client before the script starts.
+                uint wanted = selectedClient;
+                if (wanted == 0 || wanted > document.Executor.Parser.UOSel.Cnt)
+                {
+                    wanted = 1;
+                }
+
                 if (document.Executor.Parser.UOSel.Nr == 0
                     && document.Executor.Parser.UOSel.Cnt > 0)
                 {
-                    document.Executor.Parser.UOSel.SelectClient(1);
+                    document.Executor.Parser.UOSel.SelectClient(wanted);
                 }
 
                 // LoadScript only takes effect once the worker has made its first pause.
@@ -292,6 +319,47 @@ namespace EasyUO.App
             if (document != null && document.Executor != null)
             {
                 document.Executor.State = state;
+            }
+        }
+
+        private void RefreshClientPicker()
+        {
+            uint count = clientPicker.Cnt;
+            StringBuilder signature = new StringBuilder();
+
+            for (uint i = 1; i <= count; i++)
+            {
+                signature.Append(clientPicker.GetTitle(i)).Append((char)10);
+            }
+
+            if (signature.ToString() == clientSignature)
+            {
+                return;
+            }
+
+            clientSignature = signature.ToString();
+            int keep = clientBox.SelectedIndex;
+            clientBox.Items.Clear();
+
+            for (uint i = 1; i <= count; i++)
+            {
+                string title = clientPicker.GetTitle(i);
+                clientBox.Items.Add(
+                    i.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + ": " + (title.Length == 0 ? "(untitled)" : title));
+            }
+
+            if (count == 0)
+            {
+                statusText.Text = clientPicker.DeniedCnt > 0
+                    ? "A UO client is running elevated; run EasyUO as administrator."
+                    : "No UO client found (waiting for a window class 'Ultima Online').";
+            }
+            else
+            {
+                clientBox.SelectedIndex = keep >= 0 && keep < clientBox.Items.Count
+                    ? keep
+                    : 0;
             }
         }
 
@@ -357,6 +425,7 @@ namespace EasyUO.App
                 }
             }
 
+            clientPicker.Dispose();
             base.OnFormClosed(e);
         }
 
