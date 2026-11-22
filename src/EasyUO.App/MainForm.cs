@@ -132,6 +132,14 @@ namespace EasyUO.App
             variables.Columns.Add("Variable", 130);
             variables.Columns.Add("Value", 170);
             variables.Resize += delegate { ResizeVariableColumns(); };
+            variables.MouseDown += VariableMouseDown;
+            variables.KeyDown += VariableKeyDown;
+
+            ContextMenuStrip variableMenu = new ContextMenuStrip();
+            variableMenu.Items.Add("Copy name", null, delegate { CopyVariable(false, true, false); });
+            variableMenu.Items.Add("Copy value", null, delegate { CopyVariable(true, false, false); });
+            variableMenu.Items.Add("Copy name=value", null, delegate { CopyVariable(true, true, true); });
+            variables.ContextMenuStrip = variableMenu;
 
             SplitContainer split = new SplitContainer();
             split.Dock = DockStyle.Fill;
@@ -154,6 +162,72 @@ namespace EasyUO.App
             toolbar.Dock = DockStyle.Top;
             status.Dock = DockStyle.Bottom;
             menuDockFix();
+        }
+
+        private void VariableMouseDown(object sender, MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Right)
+            {
+                return;
+            }
+
+            ListViewItem item = variables.GetItemAt(e.X, e.Y);
+            if (item != null)
+            {
+                variables.SelectedItems.Clear();
+                item.Selected = true;
+                item.Focused = true;
+            }
+        }
+
+        private void VariableKeyDown(object sender, KeyEventArgs e)
+        {
+            if (!e.Control || e.KeyCode != Keys.C)
+            {
+                return;
+            }
+
+            CopyVariable(true, true, true);
+            e.SuppressKeyPress = true;
+            e.Handled = true;
+        }
+
+        private void CopyVariable(bool copyValue, bool copyName, bool equals)
+        {
+            ListViewItem item = variables.FocusedItem
+                ?? (variables.SelectedItems.Count > 0 ? variables.SelectedItems[0] : null);
+
+            if (item == null)
+            {
+                return;
+            }
+
+            string name = item.Text;
+            string value = item.SubItems.Count > 1 ? item.SubItems[1].Text : string.Empty;
+            string text;
+
+            if (copyName && copyValue)
+            {
+                text = name + (equals ? "=" : " ") + value;
+            }
+            else if (copyName)
+            {
+                text = name;
+            }
+            else
+            {
+                text = value;
+            }
+
+            try
+            {
+                Clipboard.SetText(text);
+                statusText.Text = "Copied " + (copyName && copyValue ? "variable" : copyName ? "name" : "value");
+            }
+            catch (Exception error)
+            {
+                statusText.Text = error.Message;
+            }
         }
 
         /// <summary>
