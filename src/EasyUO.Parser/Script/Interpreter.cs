@@ -201,7 +201,8 @@ namespace EasyUO.Parser.Script
         public uint LPC;
         public bool Brk;
         public bool Slp;
-        public bool Paused;
+        /// <summary>Written by the worker and polled by the editor's Run handshake.</summary>
+        public volatile bool Paused;
 
         public string StrRes;
         public string Result;
