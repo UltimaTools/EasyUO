@@ -31,6 +31,7 @@ namespace EasyUO.App
         private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
 
         private int untitled;
+        private ScriptDocument variablesDocument;
 
         public MainForm()
         {
@@ -403,23 +404,72 @@ namespace EasyUO.App
             try
             {
                 string dump = document.Executor.GetVarDump();
-                variables.BeginUpdate();
-                variables.Items.Clear();
 
-                foreach (string line in dump.Split(new[] { "\r\n" }, StringSplitOptions.None))
+                if (document != variablesDocument)
                 {
-                    int at = line.IndexOf(": ", StringComparison.Ordinal);
-                    if (at < 0)
-                    {
-                        continue;
-                    }
-
-                    ListViewItem item = new ListViewItem(line.Substring(0, at));
-                    item.SubItems.Add(line.Substring(at + 2));
-                    variables.Items.Add(item);
+                    variables.Items.Clear();
+                    variablesDocument = document;
                 }
 
-                variables.EndUpdate();
+                // Update in place rather than clearing and rebuilding: a ListView rebuilt every
+                // 250 ms jumps back to the top and makes scrolling impossible.
+                Dictionary<string, ListViewItem> existing =
+                    new Dictionary<string, ListViewItem>(StringComparer.Ordinal);
+
+                foreach (ListViewItem item in variables.Items)
+                {
+                    existing[item.Text] = item;
+                }
+
+                HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+
+                variables.BeginUpdate();
+                try
+                {
+                    foreach (string line in dump.Split(new[] { "\r\n" }, StringSplitOptions.None))
+                    {
+                        int at = line.IndexOf(": ", StringComparison.Ordinal);
+                        if (at < 0)
+                        {
+                            continue;
+                        }
+
+                        string name = line.Substring(0, at);
+                        string value = line.Substring(at + 2);
+                        seen.Add(name);
+
+                        if (existing.TryGetValue(name, out ListViewItem item))
+                        {
+                            if (item.SubItems.Count < 2)
+                            {
+                                item.SubItems.Add(value);
+                            }
+                            else if (item.SubItems[1].Text != value)
+                            {
+                                item.SubItems[1].Text = value;
+                            }
+                        }
+                        else
+                        {
+                            item = new ListViewItem(name);
+                            item.SubItems.Add(value);
+                            variables.Items.Add(item);
+                            existing[name] = item;
+                        }
+                    }
+
+                    for (int i = variables.Items.Count - 1; i >= 0; i--)
+                    {
+                        if (!seen.Contains(variables.Items[i].Text))
+                        {
+                            variables.Items.RemoveAt(i);
+                        }
+                    }
+                }
+                finally
+                {
+                    variables.EndUpdate();
+                }
 
                 if (document.Executor.State == Executor.StopState)
                 {
