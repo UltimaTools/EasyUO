@@ -205,6 +205,13 @@ namespace EasyUO.VarDump
             report["BLANG"] = "0x" + interpreter.UOSel.CstDb.BLANG.ToString("X");
             report["CLHANDID"] = "0x" + interpreter.UOSel.CstDb.LHANDID.ToString("X");
             report["FEXTSTAT"] = interpreter.UOSel.CstDb.FEXTSTAT;
+            report["EMACROADDR"] = "0x" + interpreter.UOSel.CstDb.EMACROADDR.ToString("X8");
+            report["EMACROTAB"] = "0x" + interpreter.UOSel.CstDb.EMACROTAB.ToString("X8");
+            report["FMACROMAP"] = interpreter.UOSel.CstDb.FMACROMAP;
+            report["macrobytes"] = Encoding.Latin1.GetString(
+                ReadBytes(interpreter.UOSel.CstDb.EMACROADDR, 32));
+            report["E_PATHFINDADDR"] = "0x" + interpreter.UOSel.CstDb.EPATHFINDADDR.ToString("X8");
+            report["ESYSMSGADDR"] = "0x" + interpreter.UOSel.CstDb.ESYSMSGADDR.ToString("X8");
 
             Dictionary<string, int> words = new Dictionary<string, int>();
             for (int offset = -0x20; offset <= 0xA0; offset += 2)

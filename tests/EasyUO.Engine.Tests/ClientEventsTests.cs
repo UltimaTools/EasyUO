@@ -180,6 +180,35 @@ namespace EasyUO.Engine.Tests
                 ", charptr " + cst.CHARPTR + ")");
         }
 
+        /// <summary>
+        /// The macro executor reads Par1 at table+$18; a one-byte-short header puts a zero there
+        /// and every macro silently does nothing. The header is the Pascal magic string exactly.
+        /// </summary>
+        [Test]
+        public void The_macro_table_puts_par1_at_the_executor_offset()
+        {
+            cst.Update("7.0.47.0");
+            events.Macro(6, 7);
+
+            byte[] table = new byte[32];
+            memory.Read(0x70, table, table.Length);
+
+            Assert.That(
+                table[0..24],
+                Is.EqualTo(new byte[]
+                {
+                    0x50, 0x00, 0x00, 0x00, 0x00, 0x00, 0x25, 0x00,
+                    0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+                    0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+                }),
+                "table header");
+
+            Assert.That(table[0x18], Is.EqualTo(6), "Par1");
+            Assert.That(table[0x19], Is.Zero);
+            Assert.That(table[0x1C], Is.EqualTo(7), "Par2");
+            Assert.That(table[0x1D], Is.Zero);
+        }
+
         [Test]
         public void A_custom_packet_is_sent_as_written()
         {
