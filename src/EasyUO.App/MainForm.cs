@@ -17,8 +17,8 @@ namespace EasyUO.App
     /// <summary>
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>; the Pascal
-    /// window's toolbar icons, code completion and settings are still to come. Syntax highlighting
-    /// and the Find/Replace window are in.
+    /// window's toolbar icons and settings are still to come. Syntax highlighting, Find/Replace
+    /// and Ctrl+Space completion are in.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -96,11 +96,15 @@ namespace EasyUO.App
             findNext.ShortcutKeys = Keys.F3;
             ToolStripMenuItem findPrevious = new ToolStripMenuItem("Find Pre&vious", null, delegate { FindAgain(true); });
             findPrevious.ShortcutKeys = Keys.Shift | Keys.F3;
+            ToolStripMenuItem complete = new ToolStripMenuItem("&Complete", null, delegate { Complete(); });
+            complete.ShortcutKeys = Keys.Control | Keys.Space;
             edit.DropDownItems.Add(find);
             edit.DropDownItems.Add(replace);
             edit.DropDownItems.Add(new ToolStripSeparator());
             edit.DropDownItems.Add(findNext);
             edit.DropDownItems.Add(findPrevious);
+            edit.DropDownItems.Add(new ToolStripSeparator());
+            edit.DropDownItems.Add(complete);
 
             ToolStripMenuItem script = new ToolStripMenuItem("&Script");
             script.DropDownItems.Add("&Run", null, delegate { Run(); });
@@ -341,6 +345,15 @@ namespace EasyUO.App
             else
             {
                 findForm.ShowFind();
+            }
+        }
+
+        private void Complete()
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document != null)
+            {
+                document.Editor.ShowCompletion();
             }
         }
 

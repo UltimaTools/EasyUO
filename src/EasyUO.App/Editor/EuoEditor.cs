@@ -31,6 +31,9 @@ namespace EasyUO.App.Editor
 
         private readonly Timer highlightTimer = new Timer();
         private readonly List<EuoToken> tokens = new List<EuoToken>();
+        private readonly List<string> completionCandidates = new List<string>();
+        private readonly CompletionPopup completion = new CompletionPopup();
+        private string completionPrefix = string.Empty;
 
         private Font regularFont;
         private Font boldFont;
@@ -57,6 +60,8 @@ namespace EasyUO.App.Editor
 
             SelectionChanged += delegate { ScheduleHighlight(); };
             VisibleChanged += delegate { ScheduleHighlight(); };
+            completion.Chosen += AcceptCompletion;
+            completion.Canceled += delegate { Focus(); };
         }
 
         /// <summary>Runs the pending colour pass now. Called by the timer; public for tests.</summary>
@@ -113,6 +118,42 @@ namespace EasyUO.App.Editor
         {
             base.OnTextChanged(e);
             ScheduleHighlight();
+            RefreshCompletion();
+        }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+        {
+            // RichTextBox can swallow Ctrl+Space before OnKeyDown; the command-key pass sees it.
+            if (keyData == (Keys.Control | Keys.Space))
+            {
+                ShowCompletion();
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref message, keyData);
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.Control && e.KeyCode == Keys.Space)
+            {
+                ShowCompletion();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                return;
+            }
+
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnLostFocus(EventArgs e)
+        {
+            if (!completion.ContainsFocus)
+            {
+                completion.Dismiss();
+            }
+
+            base.OnLostFocus(e);
         }
 
         protected override void OnFontChanged(EventArgs e)
@@ -149,11 +190,90 @@ namespace EasyUO.App.Editor
             disposed = true;
             if (disposing)
             {
+                completion.Dispose();
                 highlightTimer.Dispose();
                 ClearStyleFonts();
             }
 
             base.Dispose(disposing);
+        }
+
+        /// <summary>Opens the completion list at the caret (Ctrl+Space or Edit > Complete).</summary>
+        public void ShowCompletion()
+        {
+            Focus();
+            int caret = SelectionStart;
+            int line = GetLineFromCharIndex(caret);
+            int lineStart = GetFirstCharIndexFromLine(line);
+            if (lineStart < 0)
+            {
+                return;
+            }
+
+            string lineBefore = Text.Substring(lineStart, Math.Max(0, caret - lineStart));
+            completionPrefix = EuoCompletion.Build(Text, lineBefore, completionCandidates);
+            if (completionCandidates.Count == 0)
+            {
+                return;
+            }
+
+            completion.ShowAt(this, caret, completionCandidates);
+        }
+
+        private void RefreshCompletion()
+        {
+            if (!completion.Visible)
+            {
+                return;
+            }
+
+            int caret = SelectionStart;
+            int line = GetLineFromCharIndex(caret);
+            int lineStart = GetFirstCharIndexFromLine(line);
+            if (lineStart < 0)
+            {
+                completion.Dismiss();
+                return;
+            }
+
+            string lineBefore = Text.Substring(lineStart, Math.Max(0, caret - lineStart));
+            string prefix = EuoCompletion.Build(Text, lineBefore, completionCandidates);
+            if (completionCandidates.Count == 0 || !prefix.StartsWith(completionPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                completion.Dismiss();
+                return;
+            }
+
+            completionPrefix = prefix;
+            completion.SetCandidates(completionCandidates);
+            completion.Reposition(this, caret);
+        }
+
+        private void AcceptCompletion(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return;
+            }
+
+            Focus();
+            int caret = SelectionStart;
+            int start = Math.Max(0, caret - completionPrefix.Length);
+
+            // If the prefix did not include the sigil but the value does, take the sigil too.
+            if (start > 0 && value.Length > 0 && IsSigil(Text[start - 1]) && value[0] == Text[start - 1])
+            {
+                start--;
+            }
+
+            Select(start, caret - start);
+            SelectedText = value;
+            Select(start + value.Length, 0);
+        }
+
+        private static bool IsSigil(char value)
+        {
+            return value == '#' || value == '%' || value == '*' || value == '!';
         }
 
         private void ScheduleHighlight()
@@ -241,6 +361,7 @@ namespace EasyUO.App.Editor
 
             if (message.Msg == WmVScroll || message.Msg == WmHScroll || message.Msg == WmMouseWheel)
             {
+                completion.Dismiss();
                 ScheduleHighlight();
             }
         }

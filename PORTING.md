@@ -263,7 +263,7 @@ two version fingerprints and a real attach -- is exercised live.
 ### Where the port had got to
 
 `common/`, the whole `uo/` engine, seventeen parser units and the first interpreter slice are
-ported and green (751 tests). The interpreter now has its state, `Clear`, the line engine, the
+ported and green (770 tests). The interpreter now has its state, `Clear`, the line engine, the
 variable table, SET/HALT, the control-flow pass (IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/
 RETURN, CALL, EXIT, DELETEVAR and namespaces), the text/waiting pass (STR, WAIT/WAITFOR/SLEEP,
 LINESPERCYCLE, ONHOTKEY), the SQL command end to end, and the OS wrappers (DISPLAY, EXECUTE,
@@ -274,8 +274,8 @@ and the functional 1.6 controls/commands are ported behind `IMenuEngine`. Eighte
 probes replay green; the `duplicates` click probe and the geometry/pixel replay are the remaining
 MENU work. The executor runs scripts on its worker thread, and `EasyUO.exe` now has a
 script-tab editor with Run/Pause/Stop/Step, open/save, a live variable view and the EasyUO syntax
-highlighter and Find/Replace window. The Pascal main window's completion and settings are still
-to come. The MENU Designer
+highlighter, Find/Replace window and Ctrl+Space completion. The Pascal main window's settings are
+still to come. The MENU Designer
 now opens/saves scripts and previews them through the real 1.6 engine; its canvas and inspector
 are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`

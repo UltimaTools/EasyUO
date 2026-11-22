@@ -94,6 +94,18 @@ namespace EasyUO.App.Editor
         /// <summary>The word-shaped operators, which are red rather than command-black.</summary>
         private static readonly HashSet<string> OperatorWords = Words("ABS", "IN", "NOTIN");
 
+        /// <summary>The command vocabulary, for completion.</summary>
+        public static IReadOnlyCollection<string> CommandWords
+        {
+            get { return Commands; }
+        }
+
+        /// <summary>The built-in <c>#</c> vocabulary, for completion.</summary>
+        public static IReadOnlyCollection<string> SystemVariableWords
+        {
+            get { return SystemVariables; }
+        }
+
         private static readonly HashSet<char> IdentifierChars = new HashSet<char>(
             "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_~");
 
