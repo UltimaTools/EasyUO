@@ -323,8 +323,9 @@ it falls back to the character object's serial eight bytes after the shared item
 
 The same session exercised the read-only method dispatch through the native `uo.dll` against the
 release `client.exe` (7.0.118.46): `GetSkill`, `GetPix`, `ScanBuffs`, `ScanItems` (180 items),
-`GetItem`, `ScanJournal`/`GetJournal`, `GetCont` and `GetShop` all answered; clicks, movement and
-input were deliberately not sent.
+`GetItem`, `ScanJournal`/`GetJournal`, `GetCont`, `GetShop`, `TileInit`/`TileCnt`/`TileGet`
+(the floor under the character: type 1036, z 20, "wooden floor") and `PathCan` (ok at z 20) all
+answered; clicks, movement and input were deliberately not sent.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace
