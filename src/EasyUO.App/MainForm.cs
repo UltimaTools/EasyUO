@@ -127,8 +127,10 @@ namespace EasyUO.App
             variables.View = View.Details;
             variables.FullRowSelect = true;
             variables.GridLines = true;
-            variables.Columns.Add("Variable", 180);
-            variables.Columns.Add("Value", 260);
+            variables.Scrollable = true;
+            variables.Columns.Add("Variable", 130);
+            variables.Columns.Add("Value", 170);
+            variables.Resize += delegate { ResizeVariableColumns(); };
 
             SplitContainer split = new SplitContainer();
             split.Dock = DockStyle.Fill;
@@ -140,6 +142,8 @@ namespace EasyUO.App
             status.Items.Add(statusText);
             statusText.Text = "Ready";
 
+            ResizeVariableColumns();
+
             Controls.Add(split);
             Controls.Add(toolbar);
             Controls.Add(status);
@@ -149,6 +153,30 @@ namespace EasyUO.App
             toolbar.Dock = DockStyle.Top;
             status.Dock = DockStyle.Bottom;
             menuDockFix();
+        }
+
+        /// <summary>
+        /// Keep the variable name and value columns inside the right-hand panel. A fixed 180/260
+        /// pair overflowed the panel in the default layout, so the values were present but
+        /// off-screen.
+        /// </summary>
+        private void ResizeVariableColumns()
+        {
+            if (variables.Columns.Count < 2)
+            {
+                return;
+            }
+
+            int width = variables.ClientSize.Width;
+
+            if (width < 40)
+            {
+                return;
+            }
+
+            int nameWidth = Math.Max(80, width * 38 / 100);
+            variables.Columns[0].Width = nameWidth;
+            variables.Columns[1].Width = Math.Max(80, width - nameWidth - 4);
         }
 
         private void menuDockFix()
