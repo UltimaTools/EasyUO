@@ -20,14 +20,12 @@ namespace EasyUO.Menu.Tests
     /// GDI+ and, for <c>menu image file</c>, keeps the whole picture where 1.6's OLE loader lost
     /// its last column. The comparison therefore allows 15% of the pixels to differ for those
     /// edges (the four captures are currently at 5.4%, 13%, 1% and 1.6%), and still fails on a
-    /// wrong colour, shape or placement. Kept explicit so a headless host without the fonts/GDI
-    /// rasteriser cannot fail the normal suite.
+    /// wrong colour, shape or placement.
     /// </summary>
     [TestFixture]
     public class Menu16GoldenImageTests
     {
         [Test]
-        [Explicit("The image probe's pixel differences are the remaining MENU parity slice.")]
         public void The_image_probe_snapshots_match_the_recording()
         {
             List<string> problems = new List<string>();

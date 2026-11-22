@@ -263,7 +263,7 @@ two version fingerprints and a real attach -- is exercised live.
 ### Where the port had got to
 
 `common/`, the whole `uo/` engine, seventeen parser units and the first interpreter slice are
-ported and green (933 tests, plus one explicit pixel capture). The interpreter now has its state, `Clear`, the line engine, the
+ported and green (933 tests). The interpreter now has its state, `Clear`, the line engine, the
 variable table, SET/HALT, the control-flow pass (IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/
 RETURN, CALL, EXIT, DELETEVAR and namespaces), the text/waiting pass (STR, WAIT/WAITFOR/SLEEP,
 LINESPERCYCLE, ONHOTKEY), the SQL command end to end, and the OS wrappers (DISPLAY, EXECUTE,
@@ -275,7 +275,7 @@ report probes replay green; the report replay now injects the recording's clicks
 `duplicates` probe (clicking the unreachable duplicate) is green too. The geometry replay is
 green as well: every recorded `forms` step matches the port's captions, shown state, client
 sizes, positions and child control bounds (the outer frame chrome and window styles are the
-recording machine's, not script geometry). The four `image` captures pass the explicit pixel
+recording machine's, not script geometry). The four `image` captures pass the pixel
 comparison within the recording's 15% rasterisation tolerance (currently 5.4%, 13%, 1% and
 1.6%): the port draws through GDI+ where 1.6 used GDI pens, and keeps the last column of a
 `menu image file` picture that 1.6's OLE loader lost. The executor runs scripts on its worker thread, and `EasyUO.exe` now has a
@@ -320,6 +320,11 @@ uses; `GetStat` now falls back to the `"status gump"` node in the client's gump 
 the same stat layout. The check also found `Gold` reading a compact-layout offset the original
 never used (it is back to the original's `BSTATNAME + $34` dword), and `CharID` reading zero until
 it falls back to the character object's serial eight bytes after the shared item-header offset.
+
+The same session exercised the read-only method dispatch through the native `uo.dll` against the
+release `client.exe` (7.0.118.46): `GetSkill`, `GetPix`, `ScanBuffs`, `ScanItems` (180 items),
+`GetItem`, `ScanJournal`/`GetJournal`, `GetCont` and `GetShop` all answered; clicks, movement and
+input were deliberately not sent.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace
