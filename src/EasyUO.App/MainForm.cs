@@ -5,6 +5,7 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using EasyUO.App.Editor;
 using EasyUO.Common.Text;
 using EasyUO.Engine.Client;
 using EasyUO.Menu;
@@ -15,8 +16,7 @@ namespace EasyUO.App
     /// <summary>
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>; the Pascal
-    /// window's toolbar icons, syntax highlighter, find dialog, code completion and settings are
-    /// still to come.
+    /// window's toolbar icons, find dialog, code completion and settings are still to come.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -589,7 +589,7 @@ namespace EasyUO.App
         private sealed class ScriptDocument : IDisposable
         {
             public TabPage Page;
-            public RichTextBox Editor = new RichTextBox();
+            public EuoEditor Editor = new EuoEditor();
             public string Path = string.Empty;
             public string Name = "Untitled";
             public Executor Executor;
