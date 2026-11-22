@@ -136,6 +136,13 @@ namespace EasyUO.Engine.Client
                 ItemRes item = default(ItemRes);
                 item.ItemLayer = -1;
                 item.ItemID = BitConverter.ToUInt32(buffer, (int)cst.BITEMID);
+
+                // The 7.0.119 character object keeps its serial eight bytes after the shared
+                // item-header offset; an item with a real id at the old offset is unaffected.
+                if (item.ItemID == 0)
+                {
+                    item.ItemID = BitConverter.ToUInt32(buffer, (int)cst.BITEMID + 8);
+                }
                 item.ItemType = BitConverter.ToUInt16(buffer, (int)cst.BITEMTYPE);
                 item.ItemKind = buffer[cst.BPOS - 4];
                 item.ItemX = BitConverter.ToInt16(buffer, (int)cst.BPOS);
