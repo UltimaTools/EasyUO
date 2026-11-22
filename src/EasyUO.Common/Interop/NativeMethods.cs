@@ -510,7 +510,7 @@ namespace EasyUO.Common.Interop
             string path, string directory, out IntPtr process, out IntPtr thread, out uint processId)
         {
             StartupInfo startup = new StartupInfo();
-            startup.cb = Marshal.SizeOf(typeof(StartupInfo));
+            startup.cb = Marshal.SizeOf<StartupInfo>();
             startup.dwFlags = (int)STARTF_USESHOWWINDOW;
             startup.wShowWindow = SW_SHOW;
 
