@@ -128,6 +128,11 @@ namespace EasyUO.VarDump
                     Console.Error.WriteLine("script: " + executor.LastError);
                 }
 
+                if (!string.IsNullOrEmpty(executor.LastErrorDetail))
+                {
+                    Console.Error.WriteLine(executor.LastErrorDetail);
+                }
+
                 WriteReport(executor.Parser, client, pretty, rawStat);
                 return 0;
             }
@@ -337,6 +342,84 @@ namespace EasyUO.VarDump
             }
 
             report["sysmsg"] = system;
+
+            Dictionary<string, object> items = new Dictionary<string, object>();
+            uint charPtr = interpreter.UOSel.CstDb.CHARPTR;
+            uint itemIdOffset = interpreter.UOSel.CstDb.BITEMID;
+            uint itemTypeOffset = interpreter.UOSel.CstDb.BITEMTYPE;
+            uint itemStackOffset = interpreter.UOSel.CstDb.BITEMSTACK;
+            uint posOffset = interpreter.UOSel.CstDb.BPOS;
+            items["CHARPTR"] = "0x" + charPtr.ToString("X8");
+            items["BITEMID"] = "0x" + itemIdOffset.ToString("X");
+            items["BITEMTYPE"] = "0x" + itemTypeOffset.ToString("X");
+            items["BITEMSTACK"] = "0x" + itemStackOffset.ToString("X");
+            items["BPOS"] = "0x" + posOffset.ToString("X");
+            items["BGUMPPTR"] = "0x" + interpreter.UOSel.CstDb.BGUMPPTR.ToString("X");
+            items["BCHARSTATUS"] = "0x" + interpreter.UOSel.CstDb.BCHARSTATUS.ToString("X");
+            items["BFINDREP"] = "0x" + interpreter.UOSel.CstDb.BFINDREP.ToString("X");
+            items["B_CONTITEM"] = "0x" + interpreter.UOSel.CstDb.BCONTITEM.ToString("X");
+            items["B_CONTNEXT"] = "0x" + interpreter.UOSel.CstDb.BCONTNEXT.ToString("X");
+            items["B_CONTX"] = "0x" + interpreter.UOSel.CstDb.BCONTX.ToString("X");
+            items["B_CONTSIZEX"] = "0x" + interpreter.UOSel.CstDb.BCONTSIZEX.ToString("X");
+            List<string> objects = new List<string>();
+            uint objectNode = ReadDword(charPtr);
+            for (int i = 0; i < 80 && objectNode != 0; i++)
+            {
+                Dictionary<string, object> obj = new Dictionary<string, object>();
+                obj["node"] = "0x" + objectNode.ToString("X8");
+                obj["id"] = "0x" + ReadDword(unchecked(objectNode + itemIdOffset)).ToString("X8");
+                obj["type"] = "0x" + ReadWord(unchecked(objectNode + itemTypeOffset)).ToString("X");
+                obj["kind"] = unchecked((sbyte)ReadByte(unchecked(objectNode + posOffset - 4)));
+                obj["x"] = unchecked((short)ReadWord(unchecked(objectNode + posOffset)));
+                obj["y"] = unchecked((short)ReadWord(unchecked(objectNode + posOffset + 2)));
+                obj["z"] = unchecked((short)ReadWord(unchecked(objectNode + posOffset + 4)));
+                obj["stack"] = "0x" + ReadWord(unchecked(objectNode + itemStackOffset)).ToString("X");
+                obj["next"] = "0x" + ReadDword(unchecked(objectNode + itemIdOffset + 0x0C)).ToString("X8");
+                obj["contptr"] = "0x" + ReadDword(unchecked(objectNode + itemIdOffset + 0x04)).ToString("X8");
+                obj["gump"] = "0x" + ReadDword(unchecked(objectNode + itemIdOffset + interpreter.UOSel.CstDb.BGUMPPTR)).ToString("X8");
+                obj["layer"] = unchecked((sbyte)ReadByte(unchecked(objectNode + itemIdOffset + interpreter.UOSel.CstDb.BCHARSTATUS + 1)));
+                objects.Add(JsonSerializer.Serialize(obj));
+                objectNode = ReadDword(unchecked(objectNode + itemIdOffset + 0x0C));
+            }
+
+            items["chain"] = objects;
+
+            uint backpack = 0;
+            uint walkNode = ReadDword(charPtr);
+            while (walkNode != 0)
+            {
+                if (ReadDword(unchecked(walkNode + itemIdOffset)) == 0x42292AC0)
+                {
+                    backpack = walkNode;
+                    break;
+                }
+
+                walkNode = ReadDword(unchecked(walkNode + itemIdOffset + 0x0C));
+            }
+
+            if (backpack != 0)
+            {
+                items["backpack"] = "0x" + backpack.ToString("X8");
+                items["backpackgump"] = "0x" + ReadDword(unchecked(backpack + itemIdOffset + interpreter.UOSel.CstDb.BGUMPPTR)).ToString("X8");
+                uint gump = ReadDword(unchecked(backpack + itemIdOffset + interpreter.UOSel.CstDb.BGUMPPTR));
+                if (gump != 0)
+                {
+                    List<string> cont = new List<string>();
+                    uint contNode = ReadDword(unchecked(gump + interpreter.UOSel.CstDb.BCONTITEM));
+                    for (int i = 0; i < 20 && contNode != 0; i++)
+                    {
+                        cont.Add(
+                            "0x" + contNode.ToString("X8") + " id=0x"
+                            + ReadDword(unchecked(contNode + itemIdOffset)).ToString("X8") + " next=0x"
+                            + ReadDword(unchecked(contNode + interpreter.UOSel.CstDb.BCONTNEXT)).ToString("X8"));
+                        contNode = ReadDword(unchecked(contNode + interpreter.UOSel.CstDb.BCONTNEXT));
+                    }
+
+                    items["contlist"] = cont;
+                }
+            }
+
+            report["items"] = items;
             return report;
         }
 

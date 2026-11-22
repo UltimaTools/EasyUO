@@ -169,11 +169,14 @@ namespace EasyUO.Engine.Client
                         continue;
                     }
 
-                    buffer = new byte[cst.BITEMID + cst.BGUMPPTR + 4];
-                    memory.Read(container, buffer, buffer.Length);
+                    // A separate buffer, not the record buffer: the Pascal code read into its
+                    // fixed 1 KB array, so a container with no gump could `continue` without
+                    // shrinking what the next object record is read into.
+                    byte[] containerBuffer = new byte[cst.BITEMID + cst.BGUMPPTR + 4];
+                    memory.Read(container, containerBuffer, containerBuffer.Length);
 
-                    item.ContID = BitConverter.ToUInt32(buffer, (int)cst.BITEMID);
-                    container = BitConverter.ToUInt32(buffer, (int)(cst.BITEMID + cst.BGUMPPTR));
+                    item.ContID = BitConverter.ToUInt32(containerBuffer, (int)cst.BITEMID);
+                    container = BitConverter.ToUInt32(containerBuffer, (int)(cst.BITEMID + cst.BGUMPPTR));
 
                     // Port addition (#FindLayer): worn by a mobile (serials below $40000000).
                     if (item.ContID != 0 && item.ContID < 0x40000000)
@@ -198,8 +201,6 @@ namespace EasyUO.Engine.Client
                         item.ItemX = 0;
                         item.ItemY = 0;
                     }
-
-                    buffer = new byte[length];
                 }
 
                 Items.Add(item);

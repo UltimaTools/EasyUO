@@ -44,6 +44,7 @@ namespace EasyUO.Parser.Script
         private uint oldSub;
         private int breakLine = -1;
         private string lastError = string.Empty;
+        private string lastErrorDetail = string.Empty;
 
         public Executor(uint wnd) : this(wnd, null, null)
         {
@@ -74,6 +75,13 @@ namespace EasyUO.Parser.Script
         {
             get { return lastError; }
             set { lastError = value ?? string.Empty; }
+        }
+
+        /// <summary>The full exception text of the last failure, for live diagnosis.</summary>
+        public string LastErrorDetail
+        {
+            get { return lastErrorDetail; }
+            set { lastErrorDetail = value ?? string.Empty; }
         }
 
         public int BreakLine
@@ -315,6 +323,7 @@ namespace EasyUO.Parser.Script
                         }
 
                         lastError = exception.Message;
+                        lastErrorDetail = exception.ToString();
                         state = StopState;
                         break;
                     }
