@@ -10,6 +10,7 @@ using EasyUO.App.Editor;
 using EasyUO.App.Find;
 using EasyUO.App.Settings;
 using EasyUO.App.Resources;
+using EasyUO.Common;
 using EasyUO.Common.Text;
 using EasyUO.Common.UI;
 using EasyUO.Engine.Client;
@@ -66,7 +67,7 @@ namespace EasyUO.App
 
         public MainForm()
         {
-            Text = "EasyUO";
+            Text = "EasyUO Reforged " + ReforgedVersion.Value;
             Width = 1000;
             Height = 700;
             StartPosition = FormStartPosition.CenterScreen;
