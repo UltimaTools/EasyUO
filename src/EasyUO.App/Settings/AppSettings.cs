@@ -83,6 +83,13 @@ namespace EasyUO.App.Settings
             set { Write("Reopen", value ?? string.Empty); }
         }
 
+        /// <summary>Whether the call-stack panel is shown (the Pascal build's own addition).</summary>
+        public bool CallStackVisible
+        {
+            get { return ReadInt("CallStackVisible", 0) != 0; }
+            set { Write("CallStackVisible", value ? 1 : 0); }
+        }
+
         private int ReadInt(string name, int fallback)
         {
             if (key == null)

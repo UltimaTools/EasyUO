@@ -18,14 +18,21 @@ namespace EasyUO.App
     /// <summary>
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>. Syntax
-    /// highlighting, Find/Replace, Ctrl+Space completion and the registry-backed settings (the
-    /// move-cursor flag, Find's options/history, and the recent-file list) are in; the toolbar
-    /// icons, call-stack panel and breakpoint commands are still to come.
+    /// highlighting, Find/Replace, Ctrl+Space completion, the call-stack panel and the
+    /// registry-backed settings (the move-cursor flag, Find's options/history, the recent-file
+    /// list and the panel's visibility) are in; the toolbar icons and breakpoint commands are
+    /// still to come.
     /// </summary>
     public sealed class MainForm : Form
     {
         private readonly TabControl tabs = new TabControl();
         private readonly ListView variables = new ListView();
+        private readonly Panel callStackPanel = new Panel();
+        private readonly Splitter callStackSplitter = new Splitter();
+        private readonly ListBox callStack = new ListBox();
+        private readonly List<CallStackEntry> callStackEntries = new List<CallStackEntry>();
+        private int callStackNavigable;
+        private ToolStripMenuItem showCallStack;
         private readonly StatusStrip status = new StatusStrip();
         private readonly ToolStripStatusLabel statusText = new ToolStripStatusLabel();
         private readonly ClientSelector clientPicker = new ClientSelector();
@@ -72,6 +79,7 @@ namespace EasyUO.App
             {
                 RefreshClientPicker();
                 UpdateVariableView();
+                UpdateCallStack();
             };
             updateTimer.Start();
 
@@ -127,6 +135,13 @@ namespace EasyUO.App
             script.DropDownItems.Add("Step &Into", null, delegate { Step(Executor.StepInto); });
             script.DropDownItems.Add("Step &Over", null, delegate { Step(Executor.StepOver); });
             script.DropDownItems.Add("Step O&ut", null, delegate { Step(Executor.StepOut); });
+            script.DropDownItems.Add(new ToolStripSeparator());
+
+            showCallStack = new ToolStripMenuItem("Show Call &Stack");
+            showCallStack.CheckOnClick = true;
+            showCallStack.Checked = settings.CallStackVisible;
+            showCallStack.CheckedChanged += delegate { SetCallStackVisible(showCallStack.Checked); };
+            script.DropDownItems.Add(showCallStack);
 
             ToolStripMenuItem tools = new ToolStripMenuItem("&Tools");
             ToolStripMenuItem dontMoveCursor = new ToolStripMenuItem("&Don't Move Cursor");
@@ -184,6 +199,21 @@ namespace EasyUO.App
 
             tabs.Dock = DockStyle.Fill;
 
+            callStack.Dock = DockStyle.Fill;
+            callStack.IntegralHeight = false;
+            callStack.DoubleClick += delegate { CallStackDoubleClick(); };
+
+            callStackPanel.Dock = DockStyle.Bottom;
+            callStackPanel.Height = 90;
+            callStackPanel.Visible = settings.CallStackVisible;
+            callStackPanel.Controls.Add(callStack);
+
+            callStackSplitter.Dock = DockStyle.Bottom;
+            callStackSplitter.Height = 4;
+            callStackSplitter.MinSize = 40;
+            callStackSplitter.MinExtra = 120;
+            callStackSplitter.Visible = settings.CallStackVisible;
+
             variables.Dock = DockStyle.Fill;
             variables.View = View.Details;
             variables.FullRowSelect = true;
@@ -206,6 +236,8 @@ namespace EasyUO.App
             split.Orientation = Orientation.Vertical;
             split.SplitterDistance = 700;
             split.Panel1.Controls.Add(tabs);
+            split.Panel1.Controls.Add(callStackSplitter);
+            split.Panel1.Controls.Add(callStackPanel);
             split.Panel2.Controls.Add(variables);
 
             status.Items.Add(statusText);
@@ -1147,6 +1179,115 @@ namespace EasyUO.App
             {
                 statusText.Text = error.Message;
             }
+        }
+
+        private void SetCallStackVisible(bool visible)
+        {
+            callStackPanel.Visible = visible;
+            callStackSplitter.Visible = visible;
+            settings.CallStackVisible = visible;
+
+            if (!visible)
+            {
+                ClearCallStack();
+            }
+        }
+
+        private void UpdateCallStack()
+        {
+            if (!callStackPanel.Visible)
+            {
+                return;
+            }
+
+            ScriptDocument document = ActiveDocument;
+            Executor executor = document == null ? null : document.Executor;
+            if (executor == null || executor.State != Executor.PauseState)
+            {
+                ClearCallStack();
+                return;
+            }
+
+            if (!executor.TryGetCallStack(20, out List<CallStackEntry> frames, out int navigable))
+            {
+                return;
+            }
+
+            if (SameCallStack(frames, navigable))
+            {
+                return;
+            }
+
+            callStack.BeginUpdate();
+            try
+            {
+                callStack.Items.Clear();
+                callStackEntries.Clear();
+
+                for (int i = 0; i < frames.Count; i++)
+                {
+                    callStack.Items.Add(frames[i].Text);
+                    callStackEntries.Add(frames[i]);
+                }
+
+                callStackNavigable = navigable;
+            }
+            finally
+            {
+                callStack.EndUpdate();
+            }
+        }
+
+        private bool SameCallStack(List<CallStackEntry> frames, int navigable)
+        {
+            if (navigable != callStackNavigable || frames.Count != callStackEntries.Count)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < frames.Count; i++)
+            {
+                if (frames[i].Line != callStackEntries[i].Line
+                    || frames[i].Text != callStackEntries[i].Text)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void ClearCallStack()
+        {
+            if (callStack.Items.Count > 0)
+            {
+                callStack.Items.Clear();
+            }
+
+            callStackEntries.Clear();
+            callStackNavigable = 0;
+        }
+
+        private void CallStackDoubleClick()
+        {
+            int index = callStack.SelectedIndex;
+            ScriptDocument document = ActiveDocument;
+            if (index < 0 || index >= callStackNavigable || document == null)
+            {
+                return;
+            }
+
+            int line = (int)callStackEntries[index].Line;
+            int start = line > 0 ? document.Editor.GetFirstCharIndexFromLine(line - 1) : -1;
+            if (start < 0)
+            {
+                return;
+            }
+
+            document.Editor.SelectionStart = start;
+            document.Editor.SelectionLength = 0;
+            document.Editor.ScrollToCaret();
+            document.Editor.Focus();
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

@@ -125,6 +125,42 @@ namespace EasyUO.Parser.Script
             return parser.TryGetVarDump(millisecondsTimeout, out dump);
         }
 
+        /// <summary>
+        /// The paused call stack, innermost first, plus how many entries belong to the innermost
+        /// call level. Only those line numbers can safely navigate the editor tab; an outer
+        /// frame's lines belong to its own script. Answers false rather than blocking when a
+        /// script line holds the lock and is itself waiting for the UI thread.
+        /// </summary>
+        public bool TryGetCallStack(
+            int millisecondsTimeout, out List<CallStackEntry> frames, out int navigableCount)
+        {
+            frames = null;
+            navigableCount = 0;
+
+            if (!parser.CS.TryBeginWrite(millisecondsTimeout))
+            {
+                return false;
+            }
+
+            try
+            {
+                int line = parser.CurLine;
+                if (line < 0)
+                {
+                    line = 0;
+                }
+
+                frames = CallStackFormat.Format(parser.ScrList, (uint)(line + 1));
+                navigableCount =
+                    parser.ScrList.SubCount((int)parser.ScrList.CallLevel) + 1;
+                return true;
+            }
+            finally
+            {
+                parser.CS.EndWrite();
+            }
+        }
+
         public int CurLine
         {
             get { return parser.CurLine; }

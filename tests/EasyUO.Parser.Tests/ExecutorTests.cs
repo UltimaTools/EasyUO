@@ -94,6 +94,59 @@ namespace EasyUO.Parser.Tests
         }
 
         [Test]
+        public void A_pause_reports_the_original_next_line_mark()
+        {
+            executor.LoadScript("SET %a 1\r\nPAUSE\r\nHALT");
+            executor.State = Executor.PlayState;
+
+            Thread.Sleep(300);
+
+            Assert.That(executor.State, Is.EqualTo(Executor.PauseState));
+            Assert.That(executor.GetVar("%a"), Is.EqualTo("1"));
+
+            // PlayLine stores NextLine in CurLine, so a pause marks the line after the PAUSE.
+            // The Pascal main window's MarkLine is CurLine+1 for the same reason.
+            Assert.That(executor.CurLine, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void A_pause_on_the_last_line_keeps_the_pascal_mark()
+        {
+            executor.LoadScript("SET %a 1\r\nPAUSE");
+            executor.State = Executor.PlayState;
+
+            Thread.Sleep(300);
+
+            Assert.That(executor.State, Is.EqualTo(Executor.PauseState));
+            Assert.That(executor.GetVar("%a"), Is.EqualTo("1"));
+
+            // PlayLine runs its end-of-script ExitProc before storing CurLine, so a PAUSE on
+            // the final line pauses with CurLine 0 -- exactly the Pascal original's ordering.
+            Assert.That(executor.CurLine, Is.Zero);
+        }
+
+        [Test]
+        public void The_call_stack_reports_the_paused_frames()
+        {
+            executor.LoadScript(
+                "GOSUB sub1\r\nHALT\r\n\r\nSUB sub1\r\nSET %a 1\r\nPAUSE\r\nHALT");
+            executor.State = Executor.PlayState;
+
+            Assert.That(WaitForVar("%a", "1"), Is.True);
+            Thread.Sleep(300);
+
+            Assert.That(executor.State, Is.EqualTo(Executor.PauseState));
+            Assert.That(
+                executor.TryGetCallStack(200, out var frames, out int navigable), Is.True);
+            Assert.That(navigable, Is.EqualTo(2));
+            Assert.That(frames.Count, Is.EqualTo(2));
+            Assert.That(frames[0].Text, Does.Contain("sub1"));
+            Assert.That(frames[0].Line, Is.EqualTo(7));   // the line after PAUSE
+            Assert.That(frames[1].Text, Does.Contain("main"));
+            Assert.That(frames[1].Line, Is.EqualTo(1));   // the GOSUB line
+        }
+
+        [Test]
         public void Step_into_runs_one_line_and_pauses()
         {
             executor.LoadScript("SET %a 1\r\nSET %b 2\r\nHALT");

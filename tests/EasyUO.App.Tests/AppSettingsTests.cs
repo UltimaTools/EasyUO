@@ -36,6 +36,7 @@ namespace EasyUO.App.Tests
                 Assert.That(settings.FindHistory, Is.Empty);
                 Assert.That(settings.ReplaceHistory, Is.Empty);
                 Assert.That(settings.Reopen, Is.Empty);
+                Assert.That(settings.CallStackVisible, Is.False);
             }
         }
 
@@ -77,11 +78,13 @@ namespace EasyUO.App.Tests
             using (AppSettings settings = AppSettings.Open(testPath))
             {
                 settings.Reopen = "C:\\scripts\\one.euo\nC:\\scripts\\two.euo";
+                settings.CallStackVisible = true;
             }
 
             using (AppSettings settings = AppSettings.Open(testPath))
             {
                 Assert.That(settings.Reopen, Is.EqualTo("C:\\scripts\\one.euo\nC:\\scripts\\two.euo"));
+                Assert.That(settings.CallStackVisible, Is.True);
             }
         }
     }
