@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using EasyUO.Common;
 using EasyUO.Common.Collections;
 using EasyUO.Common.Text;
 using EasyUO.Parser.Text;
@@ -202,7 +203,7 @@ namespace EasyUO.Parser.Script
                         break;
 
                     case 107:
-                        result = ReforgedVersion;
+                        result = ReforgedVersion.Value;
                         break;
 
                     case 115:

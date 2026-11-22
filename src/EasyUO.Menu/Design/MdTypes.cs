@@ -37,7 +37,7 @@ namespace EasyUO.Menu.Design
         /// The version the designer writes into its header. It matches <c>#ReforgedVer</c>'s
         /// default in the interpreter until a build stamps its own.
         /// </summary>
-        public const string ReforgedVersion = "0_00_00";
+        public static readonly string ReforgedVersion = EasyUO.Common.ReforgedVersion.Value;
 
         /// <summary>The sub-commands the generator writes and the importer reads.</summary>
         public static readonly string[] SubsWritten =

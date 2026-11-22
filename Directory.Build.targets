@@ -1,0 +1,14 @@
+<Project>
+
+  <!--
+    The version is generated once, into EasyUO.Common, before that project builds. Every
+    other project references the compiled constant. As in the Pascal build, the generated
+    file is git-ignored and rewritten only when the date or commit changes.
+  -->
+  <Target Name="GenerateReforgedVersion"
+          BeforeTargets="BeforeBuild"
+          Condition="'$(MSBuildProjectName)' == 'EasyUO.Common' and '$(DesignTimeBuild)' != 'true'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)tools\gen-version.ps1&quot;" />
+  </Target>
+
+</Project>

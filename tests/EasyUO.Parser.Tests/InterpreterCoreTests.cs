@@ -183,7 +183,7 @@ namespace EasyUO.Parser.Tests
             Assert.That(interpreter.GetVar("#NSName"), Is.EqualTo("std"));
             Assert.That(interpreter.GetVar("#NSType"), Is.EqualTo("local"));
             Assert.That(interpreter.GetVar("#Opts"), Is.EqualTo("SYS_DMC_EXEC_SEND"));
-            Assert.That(interpreter.GetVar("#ReforgedVer"), Is.EqualTo("0_00_00"));
+            Assert.That(interpreter.GetVar("#ReforgedVer"), Is.EqualTo(EasyUO.Common.ReforgedVersion.Value));
 
             Assert.That(interpreter.GetVar("#SqlCnt"), Is.EqualTo("0"));
             Assert.That(interpreter.GetVar("#SqlChanges"), Is.EqualTo("0"));

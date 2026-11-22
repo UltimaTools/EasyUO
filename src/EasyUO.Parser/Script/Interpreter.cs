@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading;
 using EasyUO.Common.Collections;
 using EasyUO.Common.Interop;
+using EasyUO.Common;
 using EasyUO.Common.Text;
 using EasyUO.Common.Threading;
 using EasyUO.Engine.Client;
@@ -49,9 +50,6 @@ namespace EasyUO.Parser.Script
         /// Pascal global's initial value, False.
         /// </summary>
         public static bool MCDefault;
-
-        /// <summary>The version <c>#ReforgedVer</c> reports until the app generates one.</summary>
-        private const string ReforgedVersion = "0_00_00";
 
         private readonly ClientSelector selector;
         private readonly ClientVariables variables;

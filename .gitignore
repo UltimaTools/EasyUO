@@ -39,3 +39,6 @@ desktop.ini
 # Logs and crash dumps
 *.log
 *.dmp
+
+# Generated before each build by tools/gen-version.ps1
+src/EasyUO.Common/ReforgedVersion.cs

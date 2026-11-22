@@ -303,8 +303,9 @@ verified by the engine tests, not yet end to end through a fake client. SQL was 
 and the unit is independently testable; its interpreter-driven cases can follow as `SqlProc`
 lands.
 
-`#ReforgedVer` is interim: it answers `0_00_00` until a build stamps the `YY.MM.DD.<commit>`
-string the Pascal build's version step produces.
+The build stamps `#ReforgedVer`, the title bars and the generator's header with the Pascal
+scheme `YY.MM.DD.<commit>`: `tools/gen-version.ps1` writes `src/EasyUO.Common/ReforgedVersion.cs`
+before that project builds, and the file is git-ignored.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace
