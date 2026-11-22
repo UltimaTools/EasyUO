@@ -436,7 +436,18 @@ namespace EasyUO.Engine.Client
             }
         }
 
-        /// <summary>A stat word at <c>B_STATNAME + offset</c>, or the same "no value" as the rest.</summary>
+        /// <summary>
+        /// Where the character stat words start relative to <c>B_STATNAME</c>. The legacy block has
+        /// Sex at +$1E; the modern stat gump moved its name field but the stat words sit at +$18.
+        /// <c>B_STAT1</c> is only written for the milestone-20-and-later tables, so it is the
+        /// version-independent way to tell the two layouts apart.
+        /// </summary>
+        private uint StatBase
+        {
+            get { return clientData.BSTAT1 != 0 || clientData.BPOS != 0x24 ? 0x18u : 0x1Eu; }
+        }
+
+        /// <summary>A stat word at <c>B_STATNAME + StatBase + offset</c>, or "no value".</summary>
         private bool TryGetStatWord(uint offset, out int value)
         {
             VarRes = false;
@@ -448,7 +459,7 @@ namespace EasyUO.Engine.Client
                 return false;
             }
 
-            value = (short)ReadWord(unchecked(address + clientData.BSTATNAME + offset));
+            value = (short)ReadWord(unchecked(address + clientData.BSTATNAME + StatBase + offset));
             VarRes = true;
             return true;
         }
@@ -464,7 +475,7 @@ namespace EasyUO.Engine.Client
                     return -1;
                 }
 
-                int value = (short)ReadWord(unchecked(address + clientData.BSTATNAME + 0x1E));
+                int value = (short)ReadWord(unchecked(address + clientData.BSTATNAME + StatBase));
                 VarRes = true;
                 return value;
             }
@@ -475,7 +486,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x02, out value) ? value : 0;
+                return TryGetStatWord(0x02, out value) ? value : 0;
             }
         }
 
@@ -484,7 +495,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x04, out value) ? value : 0;
+                return TryGetStatWord(0x04, out value) ? value : 0;
             }
         }
 
@@ -493,7 +504,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x06, out value) ? value : 0;
+                return TryGetStatWord(0x06, out value) ? value : 0;
             }
         }
 
@@ -502,7 +513,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x08, out value) ? value : 0;
+                return TryGetStatWord(0x08, out value) ? value : 0;
             }
         }
 
@@ -511,7 +522,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x10, out value) ? value : 0;
+                return TryGetStatWord(0x10, out value) ? value : 0;
             }
         }
 
@@ -520,7 +531,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x12, out value) ? value : 0;
+                return TryGetStatWord(0x12, out value) ? value : 0;
             }
         }
 
@@ -529,7 +540,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x14, out value) ? value : 0;
+                return TryGetStatWord(0x14, out value) ? value : 0;
             }
         }
 
@@ -538,7 +549,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x16, out value) ? value : 0;
+                return TryGetStatWord(0x16, out value) ? value : 0;
             }
         }
 
@@ -547,7 +558,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int value;
-                return TryGetStatWord(0x1E + 0x18, out value) ? value : 0;
+                return TryGetStatWord(0x18, out value) ? value : 0;
             }
         }
 
@@ -557,7 +568,7 @@ namespace EasyUO.Engine.Client
             get
             {
                 int strength;
-                if (!TryGetStatWord(0x1E + 0x02, out strength))
+                if (!TryGetStatWord(0x02, out strength))
                 {
                     return 0;
                 }
@@ -578,7 +589,7 @@ namespace EasyUO.Engine.Client
                     return 0;
                 }
 
-                int value = unchecked((int)ReadDword(unchecked(address + clientData.BSTATNAME + 0x1E + 0x22)));
+                int value = unchecked((int)ReadDword(unchecked(address + clientData.BSTATNAME + StatBase + 0x22)));
                 VarRes = true;
                 return value;
             }
