@@ -31,6 +31,7 @@ namespace EasyUO.App.Editor
 
         private readonly Timer highlightTimer = new Timer();
         private readonly List<EuoToken> tokens = new List<EuoToken>();
+        private readonly HashSet<int> breakpointLines = new HashSet<int>();
         private readonly List<string> completionCandidates = new List<string>();
         private readonly CompletionPopup completion = new CompletionPopup();
         private string completionPrefix = string.Empty;
@@ -41,6 +42,12 @@ namespace EasyUO.App.Editor
         private Font boldItalicFont;
         private bool highlighting;
         private bool disposed;
+
+        /// <summary>Raised when the text scrolls or resizes; the gutter follows it.</summary>
+        public event Action ViewChanged;
+
+        /// <summary>Raised with the new 1-based breakpoint lines when the set changes.</summary>
+        public event Action<List<int>> BreakpointsChanged;
 
         public EuoEditor()
         {
@@ -112,6 +119,10 @@ namespace EasyUO.App.Editor
                 Invalidate();
                 highlighting = false;
             }
+
+            // A programmatic ScrollToCaret or a text pass can move the text without a
+            // WM_VSCROLL; the gutter still has to follow the visible lines.
+            RaiseViewChanged();
         }
 
         protected override void OnTextChanged(EventArgs e)
@@ -119,6 +130,13 @@ namespace EasyUO.App.Editor
             base.OnTextChanged(e);
             ScheduleHighlight();
             RefreshCompletion();
+            RaiseViewChanged();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            RaiseViewChanged();
         }
 
         protected override bool ProcessCmdKey(ref Message message, Keys keyData)
@@ -176,6 +194,7 @@ namespace EasyUO.App.Editor
             {
                 ClearStyleFonts();
                 ScheduleHighlight();
+                RaiseViewChanged();
             }
         }
 
@@ -196,6 +215,38 @@ namespace EasyUO.App.Editor
             }
 
             base.Dispose(disposing);
+        }
+
+        /// <summary>Tells the gutter which 1-based line numbers carry a breakpoint.</summary>
+        public void SetBreakpoints(IEnumerable<int> lines)
+        {
+            HashSet<int> marked = new HashSet<int>();
+            if (lines != null)
+            {
+                foreach (int line in lines)
+                {
+                    if (line > 0)
+                    {
+                        marked.Add(line);
+                    }
+                }
+            }
+
+            if (marked.SetEquals(breakpointLines))
+            {
+                return;
+            }
+
+            breakpointLines.Clear();
+            foreach (int line in marked)
+            {
+                breakpointLines.Add(line);
+            }
+
+            if (BreakpointsChanged != null)
+            {
+                BreakpointsChanged(new List<int>(breakpointLines));
+            }
         }
 
         /// <summary>Opens the completion list at the caret (Ctrl+Space or Edit > Complete).</summary>
@@ -363,6 +414,15 @@ namespace EasyUO.App.Editor
             {
                 completion.Dismiss();
                 ScheduleHighlight();
+                RaiseViewChanged();
+            }
+        }
+
+        private void RaiseViewChanged()
+        {
+            if (ViewChanged != null)
+            {
+                ViewChanged();
             }
         }
 

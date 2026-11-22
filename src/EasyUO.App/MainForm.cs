@@ -19,9 +19,9 @@ namespace EasyUO.App
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>. Syntax
     /// highlighting, Find/Replace, Ctrl+Space completion, the call-stack panel, the breakpoint
-    /// commands and the registry-backed settings (the move-cursor flag, Find's options/history,
-    /// the recent-file list and the panel's visibility) are in; the toolbar icons are still to
-    /// come.
+    /// commands with their gutter markers, and the registry-backed settings (the move-cursor
+    /// flag, Find's options/history, the recent-file list and the panel's visibility) are in;
+    /// the toolbar icons are still to come.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -385,7 +385,12 @@ namespace EasyUO.App
             TabPage page = new TabPage(document.Name);
             document.Page = page;
             document.Editor.Dock = DockStyle.Fill;
-            page.Controls.Add(document.Editor);
+
+            Panel host = new Panel();
+            host.Dock = DockStyle.Fill;
+            host.Controls.Add(document.Editor);
+            host.Controls.Add(new BreakpointGutter(document.Editor));
+            page.Controls.Add(host);
             page.Tag = document;
 
             tabs.TabPages.Add(page);
@@ -1118,6 +1123,11 @@ namespace EasyUO.App
             List<int> lines = document == null || document.Executor == null
                 ? null
                 : document.Executor.BreakpointLines;
+
+            if (document != null)
+            {
+                document.Editor.SetBreakpoints(lines);
+            }
 
             if (lines == null || lines.Count == 0)
             {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -65,6 +66,37 @@ namespace EasyUO.App.Tests
                     Assert.That(
                         editor.SelectionColor.ToArgb(),
                         Is.EqualTo(Color.FromArgb(0, 213, 0).ToArgb()));
+                }
+            });
+
+            Assert.That(failure, Is.Null);
+        }
+
+        [Test]
+        public void Breakpoint_lines_are_announced_once_per_change()
+        {
+            Exception failure = RunOnSta(() =>
+            {
+                using (EuoEditor editor = new EuoEditor())
+                {
+                    editor.Font = new Font("Consolas", 10f);
+                    editor.CreateControl();
+                    editor.Text = "SET %x 1\nSET %y 2";
+
+                    int changes = 0;
+                    List<int> seen = null;
+                    editor.BreakpointsChanged += delegate(List<int> lines)
+                    {
+                        changes++;
+                        seen = lines;
+                    };
+
+                    editor.SetBreakpoints(new[] { 2 });
+                    editor.SetBreakpoints(new[] { 2 });
+                    editor.SetBreakpoints(new[] { 1, 2 });
+
+                    Assert.That(changes, Is.EqualTo(2));
+                    Assert.That(seen, Is.EquivalentTo(new[] { 1, 2 }));
                 }
             });
 
