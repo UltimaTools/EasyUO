@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Text;
-using EasyUO.App.Editor;
+using EasyUO.Common.Syntax;
 using NUnit.Framework;
 
-namespace EasyUO.App.Tests
+namespace EasyUO.Common.Tests
 {
     /// <summary>
     /// The EasyUO vocabulary and line tokenizer used by the editor. The expected spans are the

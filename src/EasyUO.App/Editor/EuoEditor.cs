@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using EasyUO.Common.Syntax;
 using EasyUO.Common.UI;
 
 namespace EasyUO.App.Editor

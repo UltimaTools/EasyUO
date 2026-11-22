@@ -89,7 +89,14 @@ namespace EasyUO.Menu.Tests
 
             try
             {
-                foreach (string line in PrepareScript(File.ReadAllLines(scriptPath)))
+                string[] script = File.ReadAllLines(scriptPath);
+
+                // A script that measures #scnt is timing its own wait loop; keep its wait
+                // durations so the loop gets the real ticks it is waiting for.
+                bool speedUpWaits = !Array.Exists(
+                    script, line => line.IndexOf("#scnt", StringComparison.OrdinalIgnoreCase) >= 0);
+
+                foreach (string line in PrepareScript(script, speedUpWaits))
                 {
                     interpreter.ScrList.Scr.Add(line);
                 }
@@ -156,7 +163,7 @@ namespace EasyUO.Menu.Tests
             return null;
         }
 
-        private static IEnumerable<string> PrepareScript(string[] lines)
+        private static IEnumerable<string> PrepareScript(string[] lines, bool speedUpWaits)
         {
             string fixtures = RepoPaths.ExistingFixtureDirectory("menu16") + Path.DirectorySeparatorChar;
 
@@ -164,7 +171,8 @@ namespace EasyUO.Menu.Tests
             {
                 string line = source;
 
-                if (line.TrimStart().StartsWith("wait ", StringComparison.OrdinalIgnoreCase))
+                if (speedUpWaits
+                    && line.TrimStart().StartsWith("wait ", StringComparison.OrdinalIgnoreCase))
                 {
                     int first = line.Length - line.TrimStart().Length;
                     line = line.Substring(0, first) + "wait 0";

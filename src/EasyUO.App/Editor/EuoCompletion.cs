@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EasyUO.Common.Syntax;
 using EasyUO.Common.Text;
 
 namespace EasyUO.App.Editor

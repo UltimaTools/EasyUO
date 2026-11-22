@@ -289,7 +289,10 @@ real `Menu16`), the canvas engine and preview (`MdEngine`), designer files (`MdF
 property inspector's headless value handling (`MdProperties`). Its palette, structure tree, one
 tab and live canvas per form, property inspector, script pane and messages, undo/redo, grid and
 snap settings and F9 preview are in; the canvas hosts the real 1.6 surfaces with a
-`WM_NCHITTEST` window procedure in front so the designer gets the mouse. Two MENU parity gaps
+`WM_NCHITTEST` window procedure in front so the designer gets the mouse. Its canvas is
+gridded and snaps, its toolbar and palette use the Pascal icon sets (16x16 outline and 24x24
+component glyphs), and its script pane is highlighted with the editor's own `EuoSyntax`
+vocabulary, moved to `EasyUO.Common/Syntax` so both windows share it. Two MENU parity gaps
 found on the way are fixed: `menu shape` registers as `MT_IMAGE` (as in 1.6) and keeps its line
 and fill flags, so a shape in a script is no longer a filled panel. The Updater has its real scan
 window. The live-client side of the new group is
@@ -298,9 +301,7 @@ and the unit is independently testable; its interpreter-driven cases can follow 
 lands.
 
 `#ReforgedVer` is interim: it answers `0_00_00` until a build stamps the `YY.MM.DD.<commit>`
-string the Pascal build's version step produces. The designer's palette icons and its script
-pane's syntax highlighting are the two Pascal conveniences not yet ported: the palette is text
-buttons and the pane is a plain rich-text box.
+string the Pascal build's version step produces.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using EasyUO.Common.Text;
 
-namespace EasyUO.App.Editor
+namespace EasyUO.Common.Syntax
 {
     /// <summary>What one span of an EasyUO source line means to the highlighter.</summary>
     public enum EuoTokenKind
