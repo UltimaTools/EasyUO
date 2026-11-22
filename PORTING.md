@@ -257,13 +257,13 @@ two version fingerprints and a real attach -- is exercised live.
 | M2 | Parser, executor, SQL, TCP comm | Ported parser tests green; `all-commands-test.euo` output matches the Pascal build |
 | M3 | MENU 1.5 + 1.6 | `menu16` golden probes replay; geometry, alpha and pixels within the recorded tolerance |
 | M4 | App shell, editor, find, variable tree | The app is a daily driver: open, edit, breakpoint, step, run |
-| M5 | `uo.dll` exports (NativeAOT) | External callers unaffected; `Version` returns 3 |
+| M5 | `uo.dll` exports (NativeAOT) | Native `uo.dll` loads externally; the 29 `_UO*` exports exist; `Version` returns 3 |
 | M6 | Designer, updater, packaging | Pascal repository can retire (updater scanner and designer preview are in; the designer canvas/inspector and packaging remain) |
 
 ### Where the port had got to
 
 `common/`, the whole `uo/` engine, seventeen parser units and the first interpreter slice are
-ported and green (905 tests). The interpreter now has its state, `Clear`, the line engine, the
+ported and green (914 tests). The interpreter now has its state, `Clear`, the line engine, the
 variable table, SET/HALT, the control-flow pass (IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/
 RETURN, CALL, EXIT, DELETEVAR and namespaces), the text/waiting pass (STR, WAIT/WAITFOR/SLEEP,
 LINESPERCYCLE, ONHOTKEY), the SQL command end to end, and the OS wrappers (DISPLAY, EXECUTE,
@@ -295,7 +295,10 @@ component glyphs), and its script pane is highlighted with the editor's own `Euo
 vocabulary, moved to `EasyUO.Common/Syntax` so both windows share it. Two MENU parity gaps
 found on the way are fixed: `menu shape` registers as `MT_IMAGE` (as in 1.6) and keeps its line
 and fill flags, so a shape in a script is no longer a filled panel. The Updater has its real scan
-window. The live-client side of the new group is
+window. `uo.dll` is now a NativeAOT shared library: the 171-row function table, the parameter
+masks, `Query`/`Execute`, the property Get/Set dispatch and the method calls are ported, and the
+29 `_UO*` exports load from a native caller (`tools/uo-dll-smoke.ps1` runs Version, Query and
+Execute against the published library). The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`
 and the unit is independently testable; its interpreter-driven cases can follow as `SqlProc`
 lands.

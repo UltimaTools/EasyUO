@@ -4,6 +4,9 @@
     <AssemblyName>uo</AssemblyName>
     <RootNamespace>EasyUO.UoDll</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- A shared library, published with PublishAot: a managed assembly cannot be loaded as
+         uo.dll by a native caller. Normal builds stay managed for the tests. -->
+    <NativeLib>Shared</NativeLib>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,10 +19,9 @@
     stack.pas, tables.pas). The app does not consume this; it exists for other
     programs, exactly as before.
 
-    Native exports (`_UOOpen@0`, ...) require a native host:
-    PublishAot=true plus a .def file is the planned route (stage M4). A managed
-    assembly is not a native DLL, so do not expect uo.dll to load until that
-    publishing step exists.
+    The exports are `UnmanagedCallersOnly` methods in UoExports.cs. Publishing
+    with `-p:PublishAot=true` writes the native `uo.dll`; a normal build stays a
+    managed assembly for the tests. tools/uo-dll-smoke.ps1 checks the native load.
 
     Handles are monotonic ids into a dictionary, NOT object pointers as in the
     Pascal ABI: the ABI promises only an opaque pointer-sized value, and a small

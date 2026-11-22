@@ -145,6 +145,26 @@ namespace EasyUO.UoDll
             PushValueString(value, null);
         }
 
+        /// <summary>Copies a caller's NUL-terminated byte string (the PChar the ABI passes).</summary>
+        public void PushStrVal(IntPtr value)
+        {
+            PushStrVal(Latin1.FromZString(ReadCString(value)));
+        }
+
+        /// <summary>Copies a caller's counted byte string (an LStr).</summary>
+        public void PushLStrVal(IntPtr value, int length)
+        {
+            if (value == IntPtr.Zero || length <= 0)
+            {
+                PushLStrVal(string.Empty, 0);
+                return;
+            }
+
+            byte[] bytes = new byte[length];
+            Marshal.Copy(value, bytes, 0, length);
+            PushLStrVal(Latin1.FromBytes(bytes), length);
+        }
+
         public void PushLStrRef(IntPtr value, int length)
         {
             Element element = Add(S_LSTRREF);
