@@ -263,7 +263,7 @@ two version fingerprints and a real attach -- is exercised live.
 ### Where the port had got to
 
 `common/`, the whole `uo/` engine, seventeen parser units and the first interpreter slice are
-ported and green (903 tests). The interpreter now has its state, `Clear`, the line engine, the
+ported and green (904 tests). The interpreter now has its state, `Clear`, the line engine, the
 variable table, SET/HALT, the control-flow pass (IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/
 RETURN, CALL, EXIT, DELETEVAR and namespaces), the text/waiting pass (STR, WAIT/WAITFOR/SLEEP,
 LINESPERCYCLE, ONHOTKEY), the SQL command end to end, and the OS wrappers (DISPLAY, EXECUTE,
@@ -285,17 +285,21 @@ ported and tested: the document model and type tables (`Menu.Design/MdModel`, `M
 canvas geometry (`MdGeometry`), the interpreter-faithful line reader (`MdScript`), the script
 generator (`MdGenerate`) and the script importer (`MdImport`, which replays the lines through a
 real `Menu16`), the canvas engine and preview (`MdEngine`), designer files (`MdFile`) and the
-property inspector's headless value handling (`MdProperties`). Its canvas window and inspector
-window are still to come. The Updater has its real scan window. The live-client side of the new group is
+property inspector's headless value handling (`MdProperties`). Its palette, structure tree, one
+tab and live canvas per form, property inspector, script pane and messages, undo/redo, grid and
+snap settings and F9 preview are in; the canvas hosts the real 1.6 surfaces with a
+`WM_NCHITTEST` window procedure in front so the designer gets the mouse. Two MENU parity gaps
+found on the way are fixed: `menu shape` registers as `MT_IMAGE` (as in 1.6) and keeps its line
+and fill flags, so a shape in a script is no longer a filled panel. The Updater has its real scan
+window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`
 and the unit is independently testable; its interpreter-driven cases can follow as `SqlProc`
 lands.
 
-The MENU window layer (`EuoMenu`/`EuoMenu16`) is **not** in this slice. `MenuStart` chooses the
-logic and keeps `#MenuButton`/`#MenuRes`, but no window opens and the MENU command is not
-registered; that is a known gap in the intermediate build, not a decision about the finished one.
-`#ReforgedVer` is likewise interim: it answers `0_00_00` until the app generates the
-`YY.MM.DD.<commit>` string the Pascal build's version step produces.
+`#ReforgedVer` is interim: it answers `0_00_00` until a build stamps the `YY.MM.DD.<commit>`
+string the Pascal build's version step produces. The designer's palette icons and its script
+pane's syntax highlighting are the two Pascal conveniences not yet ported: the palette is text
+buttons and the pane is a plain rich-text box.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace

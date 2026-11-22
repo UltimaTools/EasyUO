@@ -18,6 +18,12 @@ namespace EasyUO.Menu
         public int FillType;
         public int FillColor;
 
+        /// <summary>The 1.6 logic draws a shape's outline and fill independently.</summary>
+        public bool LineOn = true;
+
+        /// <summary>False for <c>menu shape ... 0 fillcolor</c>.</summary>
+        public bool FillOn = true;
+
         public MenuShape()
         {
             SetStyle(
@@ -41,15 +47,21 @@ namespace EasyUO.Menu
             {
                 ConfigurePen(pen);
 
-                using (Brush brush = BuildBrush(bounds))
+                if (FillOn)
                 {
-                    if (brush != null)
+                    using (Brush brush = BuildBrush(bounds))
                     {
-                        e.Graphics.FillPath(brush, path);
+                        if (brush != null)
+                        {
+                            e.Graphics.FillPath(brush, path);
+                        }
                     }
                 }
 
-                e.Graphics.DrawPath(pen, path);
+                if (LineOn)
+                {
+                    e.Graphics.DrawPath(pen, path);
+                }
             }
         }
 

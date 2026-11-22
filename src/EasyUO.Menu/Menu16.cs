@@ -629,7 +629,8 @@ namespace EasyUO.Menu
             ShapeCreate(
                 line[2].Str, (int)line[3].Int, (int)line[4].Int,
                 (int)line[5].Int, (int)line[6].Int, (int)line[7].Int,
-                (int)line[8].Int, lineColour, fillColour);
+                (int)line[9].Int, lineColour, fillColour,
+                line[8].Int != 1, line[11].Int == 7);
         }
 
         private void RunImage(ParList line)
@@ -950,7 +951,7 @@ namespace EasyUO.Menu
 
         private void ShapeCreate(
             string name, int x, int y, int width, int height, int shapeType,
-            int lineWidth, int lineColour, int fillColour)
+            int lineWidth, int lineColour, int fillColour, bool lineOn, bool fillOn)
         {
             MenuShape shape = new MenuShape();
             int side = Math.Min(width, height);
@@ -968,10 +969,13 @@ namespace EasyUO.Menu
             shape.Width = width;
             shape.Height = height;
             shape.ShapeType = shapeType;
+            shape.LineType = 0;
             shape.LineWidth = Math.Max(1, lineWidth);
             shape.LineColor = lineColour;
+            shape.LineOn = lineOn;
             shape.FillType = 0;
             shape.FillColor = fillColour;
+            shape.FillOn = fillOn;
             shape.Parent = DefaultBox();
             created.Add(shape);
             AddCtrl(shape, name, MtImage);

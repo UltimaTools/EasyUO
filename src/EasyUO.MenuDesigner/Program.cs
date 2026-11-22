@@ -4,8 +4,8 @@ using System.Windows.Forms;
 namespace EasyUO.MenuDesigner
 {
     /// <summary>
-    /// Entry point of EUOMenuDesigner.exe: the script editor and live MENU
-    /// preview. The Pascal designer's canvas and inspector are still to come.
+    /// Entry point of EUOMenuDesigner.exe: the MENU Designer's palette, structure tree,
+    /// canvas, property inspector, script pane and preview.
     /// </summary>
     internal static class Program
     {

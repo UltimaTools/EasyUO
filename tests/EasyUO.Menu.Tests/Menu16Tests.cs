@@ -114,6 +114,24 @@ namespace EasyUO.Menu.Tests
         }
 
         [Test]
+        public void A_shape_carries_its_line_and_fill_flags()
+        {
+            Run("MENU SHAPE drawn 0 0 50 50 0 0 2 red 0 blue");
+
+            MenuShape shape = menu.Forms.First().Surface.Controls.OfType<MenuShape>().Single();
+            Assert.That(shape.LineOn, Is.True, "line type 0 draws the outline");
+            Assert.That(shape.FillOn, Is.False, "fill type 0 fills nothing");
+            Assert.That(shape.LineWidth, Is.EqualTo(2));
+
+            Run("MENU SHAPE hollow 0 60 50 50 0 1 1 black 7 white");
+
+            shape = menu.Forms.First().Surface.Controls.OfType<MenuShape>()
+                .Single(candidate => candidate.Top == 60);
+            Assert.That(shape.LineOn, Is.False, "line type 1 draws no outline");
+            Assert.That(shape.FillOn, Is.True, "fill type 7 fills");
+        }
+
+        [Test]
         public void A_form_and_edit_round_trip()
         {
             Run("MENU FORM win 10 20 200 120 title");

@@ -1,186 +1,747 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
-using System.Linq;
-using System.Text;
 using System.Windows.Forms;
-using EasyUO.Common.Text;
 using EasyUO.Common.UI;
-using EasyUO.Menu;
-using EasyUO.Parser.Script;
+using EasyUO.Menu.Design;
+using Microsoft.Win32;
 
 namespace EasyUO.MenuDesigner
 {
     /// <summary>
-    /// The first functional pass of <c>tools/EUOMenuDesigner</c>: edit a MENU script and preview
-    /// it by running it through the real 1.6 MENU engine. The Pascal designer's canvas, drag
-    /// handles, property inspector and generated bindings are still to come; this is the text and
-    /// preview half, which is enough to open a script and see its window.
+    /// The MENU Designer's main window (a port of the Pascal <c>mdmain.pas</c>;
+    /// docs/menu-designer.md, section 9), built entirely in code. Left: the palette and the
+    /// structure tree. Centre: one tab per form, each a <see cref="MdCanvasView"/> hosting the
+    /// form as <see cref="MdEngine"/> builds it. Right: the property inspector. Bottom: the
+    /// script and the messages.
+    ///
+    /// Every change to the model goes through <see cref="BeforeChange"/> (an undo snapshot) and
+    /// <see cref="AfterChange"/> (the form built again, the script written again, the views
+    /// refreshed).
     /// </summary>
-    public sealed class DesignerForm : Form
+    public sealed partial class DesignerForm : Form
     {
-        private readonly RichTextBox editor = new RichTextBox();
-        private readonly ToolStripStatusLabel status = new ToolStripStatusLabel();
-        private readonly string pathPlaceholder = "Untitled menu";
-        private Menu16 preview;
+        private const string SettingsKey = @"Software\EasyUO Reforged\MENU Designer";
+        private const int MaxUndo = 100;
+
+        private static readonly string[] AlignCaptions =
+        {
+            "Align &left edges", "Align &right edges", "Align &top edges",
+            "Align &bottom edges", "Align &centres across", "Align centres &down",
+            "Centre in parent across", "Centre in parent down", "&Spread across", "Spread &down",
+            "Same &width", "Same &height", "Same si&ze",
+        };
+
+        private readonly MdEngine engine = new MdEngine();
+        private readonly List<MdComponent> selection = new List<MdComponent>();
+        private readonly List<MdCanvasView> views = new List<MdCanvasView>();
+        private readonly List<MdDocument> undoStack = new List<MdDocument>();
+        private readonly List<MdDocument> redoStack = new List<MdDocument>();
+        private readonly List<MdReportEntry> loadReport = new List<MdReportEntry>();
+        private readonly List<string> foreign = new List<string>();
+        private readonly List<Button> paletteButtons = new List<Button>();
+        private readonly List<int> messageLines = new List<int>();
+
+        private readonly TabControl pages = new TabControl();
+        private readonly TreeView tree = new TreeView();
+        private readonly FlowLayoutPanel palette = new FlowLayoutPanel();
+        private readonly MdInspectorPanel inspector = new MdInspectorPanel();
+        private readonly RichTextBox script = new RichTextBox();
+        private readonly ListBox messages = new ListBox();
+        private readonly Label scriptHeader = new Label();
+
+        private readonly ToolStripStatusLabel statusSelection = new ToolStripStatusLabel();
+        private readonly ToolStripStatusLabel statusSnap = new ToolStripStatusLabel();
+        private readonly ToolStripStatusLabel statusLogic = new ToolStripStatusLabel();
+        private readonly ToolStripStatusLabel statusMessage = new ToolStripStatusLabel();
+
+        private readonly ToolStripButton previewButton = new ToolStripButton("Preview");
+
+        private readonly ToolStripMenuItem gridItem = new ToolStripMenuItem("Show &grid");
+        private readonly ToolStripMenuItem snapGridItem = new ToolStripMenuItem("Snap to g&rid");
+        private readonly ToolStripMenuItem snapEdgeItem = new ToolStripMenuItem("Snap to &components");
+        private readonly ToolStripMenuItem previewItem = new ToolStripMenuItem("&Preview");
+
+        private readonly SplitContainer root = new SplitContainer();
+        private readonly SplitContainer content = new SplitContainer();
+        private readonly SplitContainer rightSplit = new SplitContainer();
+        private readonly SplitContainer bottomSplit = new SplitContainer();
+        private readonly SplitContainer leftSplit = new SplitContainer();
+
+        private MdDocument document = new MdDocument();
+        private MdSnap snap = MdSnap.Default();
+        private bool showGrid = true;
+        private string fileName = string.Empty;
+        private bool modified;
+        private bool showsSource;
+        private bool updating;
+        private int dropped;
+        private MdType? placingType;
+        private MdPreview preview;
+        private Timer previewTimer;
 
         public DesignerForm()
         {
             Text = "EUO MENU Designer";
             BackColor = AppTheme.Background;
             ForeColor = AppTheme.Text;
-            Width = 1000;
-            Height = 700;
+            Width = 1200;
+            Height = 780;
             StartPosition = FormStartPosition.CenterScreen;
+            KeyPreview = true;
 
             BuildMenu();
             BuildLayout();
+
+            LoadSettings();
+
+            SetDocument(new MdDocument());
+
+            modified = false;
+            UpdateTitle();
+
+            string[] args = Environment.GetCommandLineArgs();
+            if (args.Length > 1 && File.Exists(args[1]))
+            {
+                OpenPath(args[1], false);
+            }
         }
 
         private void BuildMenu()
         {
             MenuStrip menu = new MenuStrip();
+            menu.BackColor = AppTheme.Gutter;
+            menu.ForeColor = AppTheme.Text;
 
             ToolStripMenuItem file = new ToolStripMenuItem("&File");
-            file.DropDownItems.Add("&Open...", null, delegate { OpenFile(); });
-            file.DropDownItems.Add("&Save", null, delegate { SaveFile(); });
+            file.DropDownItems.Add(Item("&New design", Keys.Control | Keys.N, DoNew));
+            file.DropDownItems.Add(Item("&Open...", Keys.Control | Keys.O, DoOpen));
+            file.DropDownItems.Add(Item("&Save", Keys.Control | Keys.S, delegate { DoSave(false); }));
+            file.DropDownItems.Add(Item("Save &As...", Keys.None, delegate { DoSave(true); }));
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add("E&xit", null, delegate { Close(); });
+            file.DropDownItems.Add(
+                Item("&Paste script", Keys.Control | Keys.Shift | Keys.V, DoPaste));
+            file.DropDownItems.Add(new ToolStripSeparator());
+            file.DropDownItems.Add(Item("E&xit", Keys.None, Close));
 
-            ToolStripMenuItem preview = new ToolStripMenuItem("&Preview");
-            preview.DropDownItems.Add("&Run", null, delegate { Preview(); });
-            preview.DropDownItems.Add("&Close windows", null, delegate { ClosePreview(); });
+            ToolStripMenuItem edit = new ToolStripMenuItem("&Edit");
+            edit.DropDownItems.Add(
+                Item("&Undo", Keys.Control | Keys.Z, delegate { DoUndo(false); }));
+            edit.DropDownItems.Add(
+                Item("&Redo", Keys.Control | Keys.Y, delegate { DoUndo(true); }));
+            edit.DropDownItems.Add(new ToolStripSeparator());
+            edit.DropDownItems.Add(Item("&Delete", Keys.None, DoDelete));
+            edit.DropDownItems.Add(Item("Select &all", Keys.None, SelectAll));
+
+            ToolStripMenuItem form = new ToolStripMenuItem("F&orm");
+            form.DropDownItems.Add(Item("&New form", Keys.None, DoNewForm));
+            form.DropDownItems.Add(Item("&Delete form", Keys.None, DoDeleteForm));
+            form.DropDownItems.Add(Item("Move &left", Keys.None, delegate { DoMoveForm(-1); }));
+            form.DropDownItems.Add(Item("Move &right", Keys.None, delegate { DoMoveForm(1); }));
+
+            ToolStripMenuItem arrange = new ToolStripMenuItem("&Arrange");
+
+            for (int i = 0; i < AlignCaptions.Length; i++)
+            {
+                MdAlignOp op = (MdAlignOp)i;
+                arrange.DropDownItems.Add(
+                    Item(AlignCaptions[i], Keys.None, delegate { DoAlign(op); }));
+
+                if (op == MdAlignOp.Bottom || op == MdAlignOp.CentreV
+                    || op == MdAlignOp.ParentV || op == MdAlignOp.SpreadV)
+                {
+                    arrange.DropDownItems.Add(new ToolStripSeparator());
+                }
+            }
+
+            arrange.DropDownItems.Add(new ToolStripSeparator());
+            arrange.DropDownItems.Add(Item("Bring to &front", Keys.None, delegate { DoZOrder(true); }));
+            arrange.DropDownItems.Add(Item("Send to bac&k", Keys.None, delegate { DoZOrder(false); }));
+
+            ToolStripMenuItem view = new ToolStripMenuItem("&View");
+            gridItem.ShortcutKeys = Keys.None;
+            gridItem.Click += delegate
+            {
+                showGrid = !showGrid;
+                gridItem.Checked = showGrid;
+                RefreshViews();
+            };
+            snapGridItem.Click += delegate
+            {
+                snap.ToGrid = !snap.ToGrid;
+                snapGridItem.Checked = snap.ToGrid;
+                RefreshViews();
+            };
+            snapEdgeItem.Click += delegate
+            {
+                snap.ToEdges = !snap.ToEdges;
+                snapEdgeItem.Checked = snap.ToEdges;
+                RefreshViews();
+            };
+            previewItem.ShortcutKeys = Keys.F9;
+            previewItem.Click += delegate { TogglePreview(); };
+
+            view.DropDownItems.Add(gridItem);
+            view.DropDownItems.Add(snapGridItem);
+            view.DropDownItems.Add(snapEdgeItem);
+            view.DropDownItems.Add(Item("Grid &size...", Keys.None, DoGridSize));
+            view.DropDownItems.Add(new ToolStripSeparator());
+            view.DropDownItems.Add(previewItem);
+
+            ToolStripMenuItem help = new ToolStripMenuItem("&Help");
+            help.DropDownItems.Add(Item("&Help", Keys.F1, ShowHelp));
+            help.DropDownItems.Add(Item("&About...", Keys.None, ShowAbout));
 
             menu.Items.Add(file);
-            menu.Items.Add(preview);
+            menu.Items.Add(edit);
+            menu.Items.Add(form);
+            menu.Items.Add(arrange);
+            menu.Items.Add(view);
+            menu.Items.Add(help);
             MainMenuStrip = menu;
+
+            ToolStrip toolbar = new ToolStrip();
+            toolbar.GripStyle = ToolStripGripStyle.Hidden;
+            toolbar.BackColor = AppTheme.Gutter;
+            toolbar.ForeColor = AppTheme.Text;
+            toolbar.RenderMode = ToolStripRenderMode.System;
+            toolbar.Items.Add(Tool("New", "A new, empty design", DoNew));
+            toolbar.Items.Add(Tool("Open", "Open an .euo file", DoOpen));
+            toolbar.Items.Add(
+                Tool("Save", "Save the design as an .euo file", delegate { DoSave(false); }));
+            toolbar.Items.Add(new ToolStripSeparator());
+            toolbar.Items.Add(Tool("Undo", "Undo", delegate { DoUndo(false); }));
+            toolbar.Items.Add(Tool("Redo", "Redo", delegate { DoUndo(true); }));
+            toolbar.Items.Add(Tool("Delete", "Delete the selection", DoDelete));
+            toolbar.Items.Add(new ToolStripSeparator());
+            toolbar.Items.Add(
+                Tool("Left", "Align left edges", delegate { DoAlign(MdAlignOp.Left); }));
+            toolbar.Items.Add(
+                Tool("Right", "Align right edges", delegate { DoAlign(MdAlignOp.Right); }));
+            toolbar.Items.Add(
+                Tool("Top", "Align top edges", delegate { DoAlign(MdAlignOp.Top); }));
+            toolbar.Items.Add(
+                Tool("Bottom", "Align bottom edges", delegate { DoAlign(MdAlignOp.Bottom); }));
+            toolbar.Items.Add(
+                Tool("Spread", "Spread across, equal gaps", delegate { DoAlign(MdAlignOp.SpreadH); }));
+            toolbar.Items.Add(
+                Tool("Same size", "Make the same size as the first selected",
+                    delegate { DoAlign(MdAlignOp.SameSize); }));
+            toolbar.Items.Add(new ToolStripSeparator());
+            toolbar.Items.Add(Tool("New form", "Add a form", DoNewForm));
+            previewButton.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            previewButton.ToolTipText = "Show the windows as the script will (F9)";
+            previewButton.Click += delegate { TogglePreview(); };
+            toolbar.Items.Add(previewButton);
+
+            StatusStrip status = new StatusStrip();
+            status.BackColor = AppTheme.Gutter;
+            status.ForeColor = AppTheme.Text;
+            statusSelection.AutoSize = false;
+            statusSelection.Width = 300;
+            statusSelection.TextAlign = ContentAlignment.MiddleLeft;
+            statusSnap.AutoSize = false;
+            statusSnap.Width = 220;
+            statusSnap.TextAlign = ContentAlignment.MiddleLeft;
+            statusLogic.AutoSize = false;
+            statusLogic.Width = 90;
+            statusLogic.Text = "MENU 1.6";
+            statusMessage.Spring = true;
+            statusMessage.TextAlign = ContentAlignment.MiddleLeft;
+            status.Items.Add(statusSelection);
+            status.Items.Add(statusSnap);
+            status.Items.Add(statusLogic);
+            status.Items.Add(statusMessage);
+
+            Controls.Add(root);
+            Controls.Add(status);
+            Controls.Add(toolbar);
             Controls.Add(menu);
+        }
+
+        private static ToolStripMenuItem Item(string caption, Keys shortcut, Action action)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(caption);
+            item.ShortcutKeys = shortcut;
+            item.Click += delegate { action(); };
+            return item;
+        }
+
+        private static ToolStripButton Tool(string caption, string tip, Action action)
+        {
+            ToolStripButton button = new ToolStripButton(caption);
+            button.ToolTipText = tip;
+            button.DisplayStyle = ToolStripItemDisplayStyle.Text;
+            button.Click += delegate { action(); };
+            return button;
         }
 
         private void BuildLayout()
         {
-            ToolStrip toolbar = new ToolStrip();
-            toolbar.GripStyle = ToolStripGripStyle.Hidden;
-            toolbar.Items.Add(new ToolStripButton("Preview", null, delegate { Preview(); }));
-            toolbar.Items.Add(new ToolStripButton("Close windows", null, delegate { ClosePreview(); }));
-            toolbar.Dock = DockStyle.Top;
+            root.Dock = DockStyle.Fill;
+            root.Orientation = Orientation.Horizontal;
+            root.FixedPanel = FixedPanel.Panel2;
+            root.SplitterWidth = 5;
 
-            editor.Dock = DockStyle.Fill;
-            editor.BackColor = AppTheme.Background;
-            editor.ForeColor = AppTheme.Text;
-            editor.Font = new Font("Consolas", 10f);
-            editor.WordWrap = false;
-            editor.AcceptsTab = true;
-            editor.DetectUrls = false;
-            editor.Text =
-                "menu reforge mode 1.6\r\n"
-                + "menu form form0 100 100 280 160 My Menu\r\n"
-                + "menu text title 20 20 Hello\r\n"
-                + "menu button ok 20 60 80 24 OK\r\n"
-                + "menu show\r\n"
-                + "halt\r\n";
+            content.Dock = DockStyle.Fill;
+            content.Orientation = Orientation.Vertical;
+            content.FixedPanel = FixedPanel.Panel1;
+            content.SplitterWidth = 5;
 
-            StatusStrip strip = new StatusStrip();
-            strip.Items.Add(status);
-            status.Text = pathPlaceholder;
+            rightSplit.Dock = DockStyle.Fill;
+            rightSplit.Orientation = Orientation.Vertical;
+            rightSplit.FixedPanel = FixedPanel.Panel2;
+            rightSplit.SplitterWidth = 5;
 
-            Controls.Add(editor);
-            Controls.Add(toolbar);
-            Controls.Add(strip);
+            root.Panel1.Controls.Add(content);
+            root.Panel2.Controls.Add(BuildBottom());
+            content.Panel1.Controls.Add(BuildLeft());
+            content.Panel2.Controls.Add(rightSplit);
+
+            pages.Dock = DockStyle.Fill;
+            pages.SelectedIndexChanged += PageChanged;
+            rightSplit.Panel1.Controls.Add(pages);
+            rightSplit.Panel2.Controls.Add(BuildInspector());
         }
 
-        private void OpenFile()
+        private Control BuildLeft()
         {
-            using (OpenFileDialog dialog = new OpenFileDialog())
+            Panel left = new Panel();
+            left.Dock = DockStyle.Fill;
+            left.BackColor = AppTheme.Background;
+            left.Padding = new Padding(4);
+
+            leftSplit.Dock = DockStyle.Fill;
+            leftSplit.Orientation = Orientation.Horizontal;
+            leftSplit.FixedPanel = FixedPanel.Panel1;
+            leftSplit.SplitterWidth = 5;
+
+            Panel paletteBox = new Panel();
+            paletteBox.Dock = DockStyle.Fill;
+            paletteBox.AutoScroll = true;
+            paletteBox.BackColor = AppTheme.Background;
+
+            Label heading = new Label();
+            heading.Text = "Palette: click, then click the form";
+            heading.Dock = DockStyle.Top;
+            heading.Height = 20;
+            heading.ForeColor = AppTheme.Text;
+
+            palette.Dock = DockStyle.Top;
+            palette.FlowDirection = FlowDirection.TopDown;
+            palette.WrapContents = false;
+            palette.AutoSize = true;
+            palette.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            palette.BackColor = AppTheme.Background;
+            palette.Margin = new Padding(0);
+
+            Label structure = new Label();
+            structure.Text = "Structure";
+            structure.Dock = DockStyle.Top;
+            structure.Height = 20;
+            structure.ForeColor = AppTheme.Text;
+
+            tree.Dock = DockStyle.Fill;
+            tree.BackColor = AppTheme.Background;
+            tree.ForeColor = AppTheme.Text;
+            tree.HideSelection = false;
+            tree.FullRowSelect = true;
+            tree.AllowDrop = true;
+            tree.Indent = 16;
+            tree.AfterSelect += TreeSelected;
+            tree.ItemDrag += TreeItemDrag;
+            tree.DragOver += TreeDragOver;
+            tree.DragDrop += TreeDragDrop;
+
+            paletteBox.Controls.Add(palette);
+            paletteBox.Controls.Add(heading);
+
+            Panel treeBox = new Panel();
+            treeBox.Dock = DockStyle.Fill;
+            treeBox.BackColor = AppTheme.Background;
+            treeBox.Controls.Add(tree);
+            treeBox.Controls.Add(structure);
+
+            leftSplit.Panel1.Controls.Add(paletteBox);
+            leftSplit.Panel2.Controls.Add(treeBox);
+            left.Controls.Add(leftSplit);
+
+            return left;
+        }
+
+        private Control BuildInspector()
+        {
+            Panel right = new Panel();
+            right.Dock = DockStyle.Fill;
+            right.BackColor = AppTheme.Background;
+            right.Padding = new Padding(4);
+
+            Label heading = new Label();
+            heading.Text = "Properties";
+            heading.Dock = DockStyle.Top;
+            heading.Height = 20;
+            heading.ForeColor = AppTheme.Text;
+
+            inspector.Dock = DockStyle.Fill;
+            inspector.BeforeChange = BeforeChange;
+            inspector.AfterChange = AfterChange;
+            inspector.Message = ShowMessageText;
+
+            right.Controls.Add(inspector);
+            right.Controls.Add(heading);
+            return right;
+        }
+
+        private Control BuildBottom()
+        {
+            Panel bottom = new Panel();
+            bottom.Dock = DockStyle.Fill;
+            bottom.BackColor = AppTheme.Background;
+
+            Panel header = new Panel();
+            header.Dock = DockStyle.Top;
+            header.Height = 28;
+            header.BackColor = AppTheme.Gutter;
+
+            Button apply = new Button();
+            apply.Text = "Apply to canvas (Ctrl+Enter)";
+            apply.Dock = DockStyle.Right;
+            apply.Width = 190;
+            apply.FlatStyle = FlatStyle.Flat;
+            apply.BackColor = AppTheme.Gutter;
+            apply.ForeColor = AppTheme.Text;
+            apply.Click += delegate { DoApply(); };
+            header.Controls.Add(apply);
+
+            scriptHeader.Dock = DockStyle.Fill;
+            scriptHeader.Text = "Script";
+            scriptHeader.TextAlign = ContentAlignment.MiddleLeft;
+            scriptHeader.Padding = new Padding(6, 0, 0, 0);
+            scriptHeader.ForeColor = AppTheme.Text;
+            header.Controls.Add(scriptHeader);
+
+            bottomSplit.Dock = DockStyle.Fill;
+            bottomSplit.Orientation = Orientation.Vertical;
+            bottomSplit.FixedPanel = FixedPanel.Panel2;
+            bottomSplit.SplitterWidth = 5;
+
+            script.Dock = DockStyle.Fill;
+            script.BackColor = AppTheme.Background;
+            script.ForeColor = AppTheme.Text;
+            script.Font = new Font("Consolas", 10f);
+            script.WordWrap = false;
+            script.AcceptsTab = true;
+            script.DetectUrls = false;
+            script.ScrollBars = RichTextBoxScrollBars.Both;
+            script.HideSelection = false;
+            script.TextChanged += ScriptChanged;
+
+            messages.Dock = DockStyle.Fill;
+            messages.BackColor = AppTheme.Background;
+            messages.ForeColor = AppTheme.Text;
+            messages.IntegralHeight = false;
+            messages.DoubleClick += MessageDoubleClick;
+
+            bottomSplit.Panel1.Controls.Add(script);
+            bottomSplit.Panel2.Controls.Add(messages);
+
+            bottom.Controls.Add(bottomSplit);
+            bottom.Controls.Add(header);
+            return bottom;
+        }
+
+        private void BuildPalette()
+        {
+            palette.Controls.Clear();
+            paletteButtons.Clear();
+
+            List<MdType> types = new List<MdType>();
+            for (int i = 0; i < MdTypes.Rows.Length; i++)
             {
-                dialog.Filter = "EasyUO scripts (*.euo;*.txt)|*.euo;*.txt|All files (*.*)|*.*";
-                if (dialog.ShowDialog(this) != DialogResult.OK)
+                if ((MdType)i == MdType.Form)
                 {
-                    return;
+                    continue;
                 }
 
-                editor.Text = Latin1.ToDisplayText(
-                    Latin1.FromUtf8Text(File.ReadAllText(dialog.FileName, Encoding.UTF8)));
-                status.Text = Path.GetFileName(dialog.FileName);
+                types.Add((MdType)i);
+            }
+
+            types.Sort(delegate(MdType left, MdType right)
+            {
+                return string.Compare(
+                    MdTypes.Row(left).Name, MdTypes.Row(right).Name,
+                    StringComparison.OrdinalIgnoreCase);
+            });
+
+            for (int i = 0; i < types.Count; i++)
+            {
+                MdType type = types[i];
+                MdTypeRow row = MdTypes.Row(type);
+
+                Button button = new Button();
+                button.Text = row.Name + (row.Reforged ? " (Reforged only)" : string.Empty);
+                button.Tag = type;
+                button.Width = 176;
+                button.Height = 28;
+                button.FlatStyle = FlatStyle.Flat;
+                button.TextAlign = ContentAlignment.MiddleLeft;
+                button.Padding = new Padding(6, 0, 0, 0);
+                button.BackColor = AppTheme.Gutter;
+                button.ForeColor = AppTheme.Text;
+                button.Click += PaletteClick;
+                palette.Controls.Add(button);
+                paletteButtons.Add(button);
             }
         }
 
-        private void SaveFile()
+        protected override void OnLoad(EventArgs e)
         {
-            using (SaveFileDialog dialog = new SaveFileDialog())
-            {
-                dialog.Filter = "EasyUO scripts (*.euo)|*.euo|Text files (*.txt)|*.txt";
-                if (dialog.ShowDialog(this) != DialogResult.OK)
-                {
-                    return;
-                }
-
-                File.WriteAllText(
-                    dialog.FileName,
-                    Latin1.ToDisplayText(Latin1.FromUtf8Text(editor.Text)),
-                    new UTF8Encoding(false));
-                status.Text = Path.GetFileName(dialog.FileName);
-            }
-        }
-
-        private void Preview()
-        {
-            ClosePreview();
-
-            preview = new Menu16();
-            Interpreter interpreter = new Interpreter(0, null, preview);
+            base.OnLoad(e);
 
             try
             {
-                foreach (string line in editor.Text.Split(
-                    new[] { "\r\n", "\n" }, StringSplitOptions.None))
-                {
-                    interpreter.ScrList.Scr.Add(line);
-                }
-
-                interpreter.Clear();
-                interpreter.NextLine = 0;
-                interpreter.ResInt = Interpreter.RES_OK;
-
-                for (int step = 0; step < 200000; step++)
-                {
-                    if (interpreter.ResInt == Interpreter.RES_STOP
-                        || interpreter.ResInt == Interpreter.RES_CLOSE)
-                    {
-                        break;
-                    }
-
-                    interpreter.PlayLine();
-                }
-
-                status.Text = "Preview: " + preview.Forms.Count() + " window(s)";
+                root.SplitterDistance = Math.Max(200, root.Height - 240);
+                content.SplitterDistance = 210;
+                leftSplit.SplitterDistance = Math.Max(200, leftSplit.Height - 170);
+                rightSplit.SplitterDistance = Math.Max(320, rightSplit.Width - 300);
+                bottomSplit.SplitterDistance = Math.Max(300, bottomSplit.Width - 430);
             }
-            catch (Exception error)
+            catch (InvalidOperationException)
             {
-                status.Text = error.Message;
+                // A window too small for the distances gets the defaults.
             }
-            finally
-            {
-                interpreter.Dispose();
-            }
+
+            BuildPalette();
         }
 
-        private void ClosePreview()
+        protected override void OnShown(EventArgs e)
         {
-            if (preview == null)
+            base.OnShown(e);
+            SelectionChanged();
+            ActiveView?.Focus();
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!ConfirmDiscard())
             {
+                e.Cancel = true;
                 return;
             }
 
-            preview.Dispose();
+            preview?.Dispose();
             preview = null;
-            status.Text = "Preview closed";
+            SaveSettings();
+            base.OnFormClosing(e);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            ClosePreview();
+            engine.Dispose();
             base.OnFormClosed(e);
+        }
+
+        protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+        {
+            if (keyData == (Keys.Control | Keys.Enter) && script.Focused)
+            {
+                DoApply();
+                return true;
+            }
+
+            if (keyData == Keys.F9)
+            {
+                TogglePreview();
+                return true;
+            }
+
+            if (keyData == Keys.F1)
+            {
+                ShowHelp();
+                return true;
+            }
+
+            if (keyData == Keys.Delete && ActiveView != null && ActiveView.Focused)
+            {
+                DoDelete();
+                return true;
+            }
+
+            if (keyData == (Keys.Control | Keys.A) && ActiveView != null && ActiveView.Focused)
+            {
+                SelectAll();
+                return true;
+            }
+
+            if (keyData == (Keys.Control | Keys.Z) && !script.Focused)
+            {
+                DoUndo(false);
+                return true;
+            }
+
+            if (keyData == (Keys.Control | Keys.Y) && !script.Focused)
+            {
+                DoUndo(true);
+                return true;
+            }
+
+            return base.ProcessCmdKey(ref message, keyData);
+        }
+
+        private MdCanvasView ActiveView
+        {
+            get
+            {
+                int index = pages.SelectedIndex;
+                return index >= 0 && index < views.Count ? views[index] : null;
+            }
+        }
+
+        private void UpdateTitle()
+        {
+            string name = fileName.Length == 0 ? "Untitled" : Path.GetFileName(fileName);
+
+            if (modified)
+            {
+                name += " *";
+            }
+
+            Text = name + " - EasyUO Reforged MENU Designer " + MdTypes.ReforgedVersion;
+        }
+
+        private void UpdateStatus()
+        {
+            if (selection.Count == 0)
+            {
+                statusSelection.Text = string.Empty;
+            }
+            else
+            {
+                MdComponent first = selection[0];
+                statusSelection.Text = first.Name + "  " + first.Left + ", " + first.Top
+                    + "  " + first.Width + " x " + first.Height
+                    + (selection.Count > 1 ? "  (+" + (selection.Count - 1) + ")" : string.Empty);
+            }
+
+            string snapText = "Snap:";
+            if (snap.ToGrid)
+            {
+                snapText += " grid " + snap.Grid;
+            }
+
+            if (snap.ToEdges)
+            {
+                snapText += " edges";
+            }
+
+            if (!snap.ToGrid && !snap.ToEdges)
+            {
+                snapText += " off";
+            }
+
+            statusSnap.Text = snapText + "  (Alt: off)";
+            statusMessage.Text = preview != null
+                ? "Preview: #MenuButton = " + preview.MenuButton
+                : statusMessage.Text;
+        }
+
+        private void ShowMessageText(string text)
+        {
+            statusMessage.Text = text;
+            System.Media.SystemSounds.Beep.Play();
+        }
+
+        private void RefreshViews()
+        {
+            for (int i = 0; i < views.Count; i++)
+            {
+                views[i].Snap = snap;
+                views[i].ShowGrid = showGrid;
+                views[i].Host();
+            }
+
+            UpdateStatus();
+        }
+
+        private void LoadSettings()
+        {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(SettingsKey))
+            {
+                if (key == null)
+                {
+                    return;
+                }
+
+                if (key.GetValue("Grid") is int grid)
+                {
+                    snap.Grid = Math.Max(4, Math.Min(64, grid));
+                }
+
+                if (key.GetValue("SnapToGrid") is int toGrid)
+                {
+                    snap.ToGrid = toGrid != 0;
+                }
+
+                if (key.GetValue("SnapToEdges") is int toEdges)
+                {
+                    snap.ToEdges = toEdges != 0;
+                }
+
+                if (key.GetValue("ShowGrid") is int gridOn)
+                {
+                    showGrid = gridOn != 0;
+                }
+            }
+
+            gridItem.Checked = showGrid;
+            snapGridItem.Checked = snap.ToGrid;
+            snapEdgeItem.Checked = snap.ToEdges;
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                {
+                    if (key == null)
+                    {
+                        return;
+                    }
+
+                    key.SetValue("Grid", snap.Grid, RegistryValueKind.DWord);
+                    key.SetValue("SnapToGrid", snap.ToGrid ? 1 : 0, RegistryValueKind.DWord);
+                    key.SetValue("SnapToEdges", snap.ToEdges ? 1 : 0, RegistryValueKind.DWord);
+                    key.SetValue("ShowGrid", showGrid ? 1 : 0, RegistryValueKind.DWord);
+                }
+            }
+            catch (Exception)
+            {
+                // The designer works without its remembered settings.
+            }
+        }
+
+        private void ShowHelp()
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://ilpersi.github.io/EasyUOReforged/designer/",
+                UseShellExecute = true,
+            });
+        }
+
+        private void ShowAbout()
+        {
+            MessageBox.Show(
+                this,
+                "EasyUO Reforged MENU Designer " + MdTypes.ReforgedVersion + "\r\n\r\n"
+                + "Lays out EasyUO MENU windows for the EasyUO 1.6 MENU logic and reads them"
+                + " back from scripts.\r\n"
+                + "https://github.com/ilpersi/EasyUOReforged",
+                "About",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
         }
     }
 }
