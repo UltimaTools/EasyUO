@@ -273,13 +273,13 @@ interpreter is complete except for the MENU window layer. The MENU common layer,
 and the functional 1.6 controls/commands are ported behind `IMenuEngine`. Eighteen 1.6 report
 probes replay green; the `duplicates` click probe and the geometry/pixel replay are the remaining
 MENU work. The executor runs scripts on its worker thread, and `EasyUO.exe` now has a
-script-tab editor with Run/Pause/Stop/Step, open/save, a live variable view, a sandstone editing
-surface and the EasyUO syntax highlighter, Find/Replace window, Ctrl+Space completion, the
-pause-time call-stack panel and the breakpoint commands (toggle, run to cursor, condition and
-clear, with a dot in the editor's gutter and the line list in the status bar). Its registry
-settings (the move-cursor flag behind
-`#Opts`, Find's options and history, the recent-file list and the panel's visibility) are in; the
-toolbar icons are still to come. The MENU Designer
+script-tab editor with Run/Pause/Stop/Step, open/save, a live variable view, a shared sandstone
+palette (editor, designer and updater), the EasyUO syntax highlighter, Find/Replace window,
+Ctrl+Space completion, the pause-time call-stack panel and the breakpoint commands (toggle, run
+to cursor, condition and clear, with a dot in the editor's gutter and the line list in the status
+bar). Its registry settings (the move-cursor flag behind `#Opts`, Find's options and history,
+the recent-file list and the panel's visibility) are in; the toolbar icons are still to come.
+The MENU Designer
 now opens/saves scripts and previews them through the real 1.6 engine; its canvas and inspector
 are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`

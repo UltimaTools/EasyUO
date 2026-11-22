@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Windows.Forms;
 using EasyUO.Common.Interop;
 using EasyUO.Engine.Client;
+using EasyUO.Common.UI;
 
 namespace EasyUO.Updater
 {
@@ -29,6 +30,8 @@ namespace EasyUO.Updater
         public MainForm()
         {
             Text = "EUO Updtr";
+            BackColor = AppTheme.Background;
+            ForeColor = AppTheme.Text;
             Width = 744;
             Height = 516;
             StartPosition = FormStartPosition.CenterScreen;
@@ -44,11 +47,14 @@ namespace EasyUO.Updater
         {
             mainPanel.Parent = this;
             mainPanel.Dock = DockStyle.Fill;
+            mainPanel.BackColor = AppTheme.Background;
             mainPanel.Visible = false;
 
             TextBox scan = scanMemo;
             scan.Parent = mainPanel;
             scan.Dock = DockStyle.Fill;
+            scan.BackColor = AppTheme.Background;
+            scan.ForeColor = AppTheme.Text;
             scan.Font = new Font("Courier New", 9f);
             scan.Multiline = true;
             scan.ScrollBars = ScrollBars.Both;
@@ -64,6 +70,8 @@ namespace EasyUO.Updater
             result.Parent = mainPanel;
             result.Dock = DockStyle.Right;
             result.Width = 370;
+            result.BackColor = AppTheme.Background;
+            result.ForeColor = AppTheme.Text;
             result.Font = new Font("Courier New", 9f);
             result.Multiline = true;
             result.ScrollBars = ScrollBars.Both;
@@ -72,17 +80,22 @@ namespace EasyUO.Updater
 
             bottomPanel.Parent = mainPanel;
             bottomPanel.Dock = DockStyle.Bottom;
+            bottomPanel.BackColor = AppTheme.Background;
             bottomPanel.Height = 74;
 
             scanLabel.Parent = bottomPanel;
             scanLabel.Left = 8;
             scanLabel.Top = 8;
             scanLabel.Text = "Scan Strings:";
+            scanLabel.BackColor = AppTheme.Background;
+            scanLabel.ForeColor = AppTheme.Text;
 
             resultLabel.Parent = bottomPanel;
             resultLabel.Left = 365;
             resultLabel.Top = 8;
             resultLabel.Text = "Result List:";
+            resultLabel.BackColor = AppTheme.Background;
+            resultLabel.ForeColor = AppTheme.Text;
 
             startButton.Parent = bottomPanel;
             startButton.Left = 8;

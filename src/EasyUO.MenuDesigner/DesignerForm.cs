@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using EasyUO.Common.Text;
+using EasyUO.Common.UI;
 using EasyUO.Menu;
 using EasyUO.Parser.Script;
 
@@ -26,6 +27,8 @@ namespace EasyUO.MenuDesigner
         public DesignerForm()
         {
             Text = "EUO MENU Designer";
+            BackColor = AppTheme.Background;
+            ForeColor = AppTheme.Text;
             Width = 1000;
             Height = 700;
             StartPosition = FormStartPosition.CenterScreen;
@@ -63,6 +66,8 @@ namespace EasyUO.MenuDesigner
             toolbar.Dock = DockStyle.Top;
 
             editor.Dock = DockStyle.Fill;
+            editor.BackColor = AppTheme.Background;
+            editor.ForeColor = AppTheme.Text;
             editor.Font = new Font("Consolas", 10f);
             editor.WordWrap = false;
             editor.AcceptsTab = true;

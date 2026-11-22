@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
 using EasyUO.App.Settings;
+using EasyUO.Common.UI;
 
 namespace EasyUO.App.Find
 {
@@ -15,8 +16,8 @@ namespace EasyUO.App.Find
     public sealed class FindReplaceForm : Form
     {
         private readonly MainForm host;
-        private readonly ComboBox findBox = new ComboBox();
-        private readonly ComboBox replaceBox = new ComboBox();
+        private readonly HistoryBox findBox = new HistoryBox();
+        private readonly HistoryBox replaceBox = new HistoryBox();
         private readonly CheckBox matchCase = new CheckBox();
         private readonly CheckBox wholeWord = new CheckBox();
         private readonly CheckBox regularExpression = new CheckBox();
@@ -38,6 +39,8 @@ namespace EasyUO.App.Find
         {
             this.host = host;
 
+            BackColor = AppTheme.Background;
+            ForeColor = AppTheme.Text;
             Text = "Find and Replace";
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -76,13 +79,15 @@ namespace EasyUO.App.Find
             status.Width = 318;
             status.Height = 20;
             status.AutoEllipsis = true;
+            status.BackColor = AppTheme.Background;
+            status.ForeColor = AppTheme.Text;
             Controls.Add(status);
 
             AddButton(closeButton, "Close", 334, 240, delegate { Hide(); });
 
             KeyDown += DialogKeyDown;
-            findBox.KeyDown += DialogKeyDown;
-            replaceBox.KeyDown += DialogKeyDown;
+            findBox.InputKeyDown += DialogKeyDown;
+            replaceBox.InputKeyDown += DialogKeyDown;
 
             AcceptButton = findButton;
             CancelButton = closeButton;
@@ -192,17 +197,17 @@ namespace EasyUO.App.Find
             }
             else
             {
-                findBox.Focus();
+                findBox.FocusInput();
             }
 
             if (replace)
             {
-                replaceBox.Focus();
+                replaceBox.FocusInput();
                 replaceBox.SelectAll();
             }
             else
             {
-                findBox.Focus();
+                findBox.FocusInput();
             }
 
             Show(host);
@@ -325,16 +330,17 @@ namespace EasyUO.App.Find
             label.Left = x;
             label.Top = y;
             label.AutoSize = true;
+            label.BackColor = AppTheme.Background;
+            label.ForeColor = AppTheme.Text;
             Controls.Add(label);
         }
 
-        private void AddBox(ComboBox box, int x, int y, int width)
+        private void AddBox(HistoryBox box, int x, int y, int width)
         {
             box.Left = x;
             box.Top = y;
             box.Width = width;
-            box.DropDownStyle = ComboBoxStyle.DropDown;
-            box.DropDownHeight = 200;
+            box.Height = 23;
             Controls.Add(box);
         }
 
@@ -355,6 +361,8 @@ namespace EasyUO.App.Find
             box.Left = x;
             box.Top = y;
             box.AutoSize = true;
+            box.BackColor = AppTheme.Background;
+            box.ForeColor = AppTheme.Text;
             Controls.Add(box);
         }
 
@@ -366,6 +374,8 @@ namespace EasyUO.App.Find
             group.Top = y;
             group.Width = width;
             group.Height = 44;
+            group.BackColor = AppTheme.Background;
+            group.ForeColor = AppTheme.Text;
             Controls.Add(group);
             return group;
         }
@@ -378,6 +388,8 @@ namespace EasyUO.App.Find
             radio.Top = y;
             radio.AutoSize = true;
             radio.Checked = selected;
+            radio.BackColor = AppTheme.Background;
+            radio.ForeColor = AppTheme.Text;
             parent.Controls.Add(radio);
         }
 
@@ -400,24 +412,9 @@ namespace EasyUO.App.Find
             }
         }
 
-        private static void SyncHistory(ComboBox box, List<string> history)
+        private static void SyncHistory(HistoryBox box, List<string> history)
         {
-            object selected = box.Text;
-            box.BeginUpdate();
-            try
-            {
-                box.Items.Clear();
-                for (int i = 0; i < history.Count; i++)
-                {
-                    box.Items.Add(history[i]);
-                }
-            }
-            finally
-            {
-                box.EndUpdate();
-            }
-
-            box.Text = selected as string ?? string.Empty;
+            box.SetHistory(history);
         }
     }
 }

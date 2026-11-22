@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using EasyUO.Common.UI;
 
 namespace EasyUO.App.Editor
 {
@@ -12,10 +13,6 @@ namespace EasyUO.App.Editor
     /// </summary>
     public sealed class BreakpointGutter : Control
     {
-        private static readonly Color MarkerColor = Color.FromArgb(196, 32, 32);
-        private static readonly Color GutterColor = Color.FromArgb(232, 220, 198);
-        private static readonly Color EdgeColor = Color.FromArgb(208, 192, 166);
-
         private readonly EuoEditor editor;
         private List<int> lines = new List<int>();
 
@@ -24,7 +21,7 @@ namespace EasyUO.App.Editor
             this.editor = editor;
             Width = 14;
             Dock = DockStyle.Left;
-            BackColor = GutterColor;
+            BackColor = AppTheme.Gutter;
             SetStyle(
                 ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
 
@@ -37,7 +34,7 @@ namespace EasyUO.App.Editor
             base.OnPaint(e);
 
             e.Graphics.Clear(BackColor);
-            using (Pen edge = new Pen(EdgeColor))
+            using (Pen edge = new Pen(AppTheme.GutterEdge))
             {
                 e.Graphics.DrawLine(edge, Width - 1, 0, Width - 1, Height);
             }
@@ -51,7 +48,7 @@ namespace EasyUO.App.Editor
             int size = Math.Max(5, lineHeight - 7);
             int left = (Width - size) / 2;
 
-            using (SolidBrush brush = new SolidBrush(MarkerColor))
+            using (SolidBrush brush = new SolidBrush(AppTheme.Accent))
             {
                 for (int i = 0; i < lines.Count; i++)
                 {

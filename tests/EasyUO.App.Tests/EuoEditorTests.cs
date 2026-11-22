@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Windows.Forms;
 using EasyUO.App.Editor;
+using EasyUO.Common.UI;
 using EasyUO.TestSupport;
 using NUnit.Framework;
 
@@ -81,7 +82,7 @@ namespace EasyUO.App.Tests
                 {
                     Assert.That(
                         editor.BackColor.ToArgb(),
-                        Is.EqualTo(EuoEditor.Sandstone.ToArgb()));
+                        Is.EqualTo(AppTheme.Background.ToArgb()));
                 }
             });
 

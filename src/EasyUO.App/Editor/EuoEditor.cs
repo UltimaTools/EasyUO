@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using EasyUO.Common.UI;
 
 namespace EasyUO.App.Editor
 {
@@ -28,9 +29,6 @@ namespace EasyUO.App.Editor
         private static readonly Color CommentColor = Color.FromArgb(128, 128, 128);
         private static readonly Color LiteralColor = Color.FromArgb(0, 213, 0);
         private static readonly Color OperatorColor = Color.Red;
-
-        /// <summary>The warm sandstone editing surface; plain white was too bright.</summary>
-        public static readonly Color Sandstone = Color.FromArgb(242, 232, 212);
 
         private readonly Timer highlightTimer = new Timer();
         private readonly List<EuoToken> tokens = new List<EuoToken>();
@@ -65,8 +63,8 @@ namespace EasyUO.App.Editor
             HideSelection = false;
             WordWrap = false;
             AcceptsTab = true;
-            BackColor = Sandstone;
-            ForeColor = Color.Black;
+            BackColor = AppTheme.Background;
+            ForeColor = AppTheme.Text;
 
             SelectionChanged += delegate { ScheduleHighlight(); };
             VisibleChanged += delegate { ScheduleHighlight(); };

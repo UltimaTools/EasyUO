@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Windows.Forms;
+using EasyUO.Common.UI;
 
 namespace EasyUO.App.Editor
 {
@@ -34,9 +35,9 @@ namespace EasyUO.App.Editor
             list.ItemHeight = 18;
             list.TabStop = false;
             list.Font = new Font("Consolas", 10f);
-            list.BackColor = EuoEditor.Sandstone;
+            list.BackColor = AppTheme.Background;
             list.DrawItem += DrawItem;
-            BackColor = EuoEditor.Sandstone;
+            BackColor = AppTheme.Background;
             list.KeyDown += ListKeyDown;
             Deactivate += delegate { Hide(); };
         }
@@ -165,8 +166,8 @@ namespace EasyUO.App.Editor
             }
 
             bool selected = (e.State & DrawItemState.Selected) != 0;
-            Color back = selected ? SystemColors.Highlight : EuoEditor.Sandstone;
-            Color fore = selected ? SystemColors.HighlightText : Color.Black;
+            Color back = selected ? SystemColors.Highlight : AppTheme.Background;
+            Color fore = selected ? SystemColors.HighlightText : AppTheme.Text;
 
             using (SolidBrush brush = new SolidBrush(back))
             {

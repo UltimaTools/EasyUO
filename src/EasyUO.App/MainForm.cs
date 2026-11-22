@@ -5,10 +5,12 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
+using EasyUO.App.Dialogs;
 using EasyUO.App.Editor;
 using EasyUO.App.Find;
 using EasyUO.App.Settings;
 using EasyUO.Common.Text;
+using EasyUO.Common.UI;
 using EasyUO.Engine.Client;
 using EasyUO.Menu;
 using EasyUO.Parser.Script;
@@ -216,7 +218,7 @@ namespace EasyUO.App
             tabs.Dock = DockStyle.Fill;
 
             callStack.Dock = DockStyle.Fill;
-            callStack.BackColor = EuoEditor.Sandstone;
+            callStack.BackColor = AppTheme.Background;
             callStack.IntegralHeight = false;
             callStack.DoubleClick += delegate { CallStackDoubleClick(); };
 
@@ -232,7 +234,7 @@ namespace EasyUO.App
             callStackSplitter.Visible = settings.CallStackVisible;
 
             variables.Dock = DockStyle.Fill;
-            variables.BackColor = EuoEditor.Sandstone;
+            variables.BackColor = AppTheme.Background;
             variables.View = View.Details;
             variables.FullRowSelect = true;
             variables.GridLines = true;
@@ -1094,11 +1096,21 @@ namespace EasyUO.App
 
             document.EnsureExecutor();
             int line = document.Editor.GetLineFromCharIndex(document.Editor.SelectionStart) + 1;
-            string condition = Microsoft.VisualBasic.Interaction.InputBox(
+            string condition;
+
+            using (InputPrompt prompt = new InputPrompt(
+                "Breakpoint Condition",
                 "Condition for line " + line.ToString()
                     + " (e.g. %i > 10 -- leave empty for an unconditional breakpoint):",
-                "Breakpoint Condition",
-                document.Executor.BreakpointCondition(line));
+                document.Executor.BreakpointCondition(line)))
+            {
+                if (prompt.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                condition = prompt.Value;
+            }
 
             document.Executor.SetBreakpointCondition(line, condition);
             RefreshBreakpoints(document);
