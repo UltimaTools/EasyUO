@@ -73,6 +73,22 @@ namespace EasyUO.App.Tests
         }
 
         [Test]
+        public void The_editor_uses_the_sandstone_background()
+        {
+            Exception failure = RunOnSta(() =>
+            {
+                using (EuoEditor editor = new EuoEditor())
+                {
+                    Assert.That(
+                        editor.BackColor.ToArgb(),
+                        Is.EqualTo(EuoEditor.Sandstone.ToArgb()));
+                }
+            });
+
+            Assert.That(failure, Is.Null);
+        }
+
+        [Test]
         public void Breakpoint_lines_are_announced_once_per_change()
         {
             Exception failure = RunOnSta(() =>

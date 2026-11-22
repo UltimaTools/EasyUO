@@ -29,6 +29,9 @@ namespace EasyUO.App.Editor
         private static readonly Color LiteralColor = Color.FromArgb(0, 213, 0);
         private static readonly Color OperatorColor = Color.Red;
 
+        /// <summary>The warm sandstone editing surface; plain white was too bright.</summary>
+        public static readonly Color Sandstone = Color.FromArgb(242, 232, 212);
+
         private readonly Timer highlightTimer = new Timer();
         private readonly List<EuoToken> tokens = new List<EuoToken>();
         private readonly HashSet<int> breakpointLines = new HashSet<int>();
@@ -62,7 +65,7 @@ namespace EasyUO.App.Editor
             HideSelection = false;
             WordWrap = false;
             AcceptsTab = true;
-            BackColor = Color.White;
+            BackColor = Sandstone;
             ForeColor = Color.Black;
 
             SelectionChanged += delegate { ScheduleHighlight(); };

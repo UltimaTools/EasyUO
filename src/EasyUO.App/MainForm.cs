@@ -216,6 +216,7 @@ namespace EasyUO.App
             tabs.Dock = DockStyle.Fill;
 
             callStack.Dock = DockStyle.Fill;
+            callStack.BackColor = EuoEditor.Sandstone;
             callStack.IntegralHeight = false;
             callStack.DoubleClick += delegate { CallStackDoubleClick(); };
 
@@ -231,6 +232,7 @@ namespace EasyUO.App
             callStackSplitter.Visible = settings.CallStackVisible;
 
             variables.Dock = DockStyle.Fill;
+            variables.BackColor = EuoEditor.Sandstone;
             variables.View = View.Details;
             variables.FullRowSelect = true;
             variables.GridLines = true;
@@ -1475,7 +1477,6 @@ namespace EasyUO.App
                 Editor.AcceptsTab = true;
                 Editor.DetectUrls = false;
                 Editor.HideSelection = false;
-                Editor.BackColor = Color.White;
             }
 
             public void EnsureExecutor()
