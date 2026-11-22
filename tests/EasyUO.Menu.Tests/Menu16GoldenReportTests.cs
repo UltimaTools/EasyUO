@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Windows.Forms;
 using EasyUO.Menu;
 using EasyUO.Parser.Script;
 using EasyUO.TestSupport;
@@ -37,17 +38,6 @@ namespace EasyUO.Menu.Tests
             "delete_form0",
             "align",
             "panels_radio",
-        };
-
-        /// <summary>
-        /// Probes whose report cannot be replayed without interaction. They are kept explicit so
-        /// the normal suite stays green; the engine-side behaviour is covered by the control tests.
-        /// </summary>
-        private static readonly string[] PendingProbes =
-        {
-            // The recording contains a click on an unreachable duplicate button. The report
-            // replay has no way to inject that click; the engine's no-op handler is in
-            // ButtonCreate. The geometry/pixel replay will exercise it with a real click.
             "duplicates",
         };
 
@@ -57,25 +47,11 @@ namespace EasyUO.Menu.Tests
             RunProbe(probe);
         }
 
-        [Test]
-        [Explicit("The remaining 1.6 report differences are recorded as the next MENU slice.")]
-        public void The_pending_probe_reports_are_compared_when_run_explicitly()
+        private sealed class GoldenStep
         {
-            List<string> errors = new List<string>();
-
-            foreach (string probe in PendingProbes)
-            {
-                try
-                {
-                    RunProbe(probe);
-                }
-                catch (AssertionException error)
-                {
-                    errors.Add(probe + ": " + error.Message);
-                }
-            }
-
-            Assert.That(errors, Is.Empty, string.Join(Environment.NewLine + Environment.NewLine, errors));
+            public string Kind;
+            public string Arg;
+            public string Report;
         }
 
         private static void RunProbe(string probe)
@@ -83,29 +59,28 @@ namespace EasyUO.Menu.Tests
             string scriptPath = RepoPaths.ExistingFixture("menu16", probe + ".euo");
             string jsonPath = RepoPaths.ExistingFixture("menu16", probe + ".json");
 
-            List<string> reports = new List<string>();
+            List<GoldenStep> steps = new List<GoldenStep>();
             using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(jsonPath)))
             {
                 foreach (JsonElement step in document.RootElement.GetProperty("events").EnumerateArray())
                 {
-                    if (step.GetProperty("step").GetString() == "wait"
-                        && step.TryGetProperty("report", out JsonElement report))
+                    GoldenStep entry = new GoldenStep
                     {
-                        reports.Add(report.GetString());
-                    }
-                }
-            }
+                        Kind = step.GetProperty("step").GetString(),
+                    };
 
-            List<string> tags = new List<string>();
-            using (JsonDocument document = JsonDocument.Parse(File.ReadAllText(jsonPath)))
-            {
-                foreach (JsonElement step in document.RootElement.GetProperty("events").EnumerateArray())
-                {
-                    if (step.GetProperty("step").GetString() == "wait"
-                        && step.TryGetProperty("report", out _))
+                    if (step.TryGetProperty("args", out JsonElement args)
+                        && args.GetArrayLength() > 0)
                     {
-                        tags.Add(step.GetProperty("args")[0].GetString());
+                        entry.Arg = args[0].GetString();
                     }
+
+                    if (step.TryGetProperty("report", out JsonElement report))
+                    {
+                        entry.Report = report.GetString();
+                    }
+
+                    steps.Add(entry);
                 }
             }
 
@@ -123,10 +98,19 @@ namespace EasyUO.Menu.Tests
                 interpreter.NextLine = 0;
                 interpreter.ResInt = Interpreter.RES_OK;
 
-                for (int i = 0; i < reports.Count; i++)
+                foreach (GoldenStep step in steps)
                 {
-                    string report = PlayUntilReport(interpreter, engine, tags[i], 200000);
-                    Assert.That(report, Is.EqualTo(reports[i]), probe + " report " + tags[i]);
+                    if (step.Kind == "click")
+                    {
+                        Assert.That(
+                            ClickButton(engine, step.Arg), Is.True,
+                            probe + " clicked " + step.Arg);
+                    }
+                    else if (step.Kind == "wait" && step.Report != null)
+                    {
+                        string report = PlayUntilReport(interpreter, engine, step.Arg, 200000);
+                        Assert.That(report, Is.EqualTo(step.Report), probe + " report " + step.Arg);
+                    }
                 }
             }
             finally
@@ -134,6 +118,42 @@ namespace EasyUO.Menu.Tests
                 interpreter.Dispose();
                 engine.Dispose();
             }
+        }
+
+        /// <summary>A recorded click on the first visible button with that caption.</summary>
+        private static bool ClickButton(Menu16 engine, string caption)
+        {
+            foreach (MenuForm form in engine.Forms)
+            {
+                MenuButton button = FindButton(form.Surface, caption);
+
+                if (button != null)
+                {
+                    button.PerformClick();
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static MenuButton FindButton(Control container, string caption)
+        {
+            foreach (Control control in container.Controls)
+            {
+                if (control is MenuButton button && button.Text == caption && button.Visible)
+                {
+                    return button;
+                }
+
+                MenuButton deeper = FindButton(control, caption);
+                if (deeper != null)
+                {
+                    return deeper;
+                }
+            }
+
+            return null;
         }
 
         private static IEnumerable<string> PrepareScript(string[] lines)

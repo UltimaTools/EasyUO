@@ -26,6 +26,15 @@ namespace EasyUO.Menu
             TabStop = true;
         }
 
+        /// <summary>
+        /// Raises <see cref="Control.Click"/>, as a real click would. The golden report replay
+        /// uses it to inject the recording's clicks without a window station.
+        /// </summary>
+        public void PerformClick()
+        {
+            OnClick(EventArgs.Empty);
+        }
+
         protected override void OnTextChanged(EventArgs e)
         {
             base.OnTextChanged(e);
