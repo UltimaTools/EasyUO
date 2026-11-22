@@ -56,6 +56,24 @@ namespace EasyUO.Common.Threading
             Acquire();
         }
 
+        /// <summary>
+        /// Takes the lock only if it is free within <paramref name="millisecondsTimeout"/>. The
+        /// caller must still pair a true answer with <see cref="EndWrite"/>; a false answer owns
+        /// nothing. This is for readers that must never stall the UI thread behind a script line
+        /// which is itself waiting for that thread.
+        /// </summary>
+        public bool TryBeginWrite(int millisecondsTimeout)
+        {
+            if (!Monitor.TryEnter(monitor, millisecondsTimeout))
+            {
+                return false;
+            }
+
+            ownerThreadId = Environment.CurrentManagedThreadId;
+            depth++;
+            return true;
+        }
+
         public void EndWrite()
         {
             Release("EndWrite");

@@ -1078,29 +1078,59 @@ namespace EasyUO.Parser.Script
             interpreterLock.BeginWrite();
             try
             {
-                System.Text.StringBuilder result = new System.Text.StringBuilder();
-
-                for (int i = 0; i < speedNames.Count; i++)
-                {
-                    result.Append('#').Append(speedNames[i]).Append(": ")
-                        .Append(GetVar("#" + speedNames[i])).Append("\r\n");
-                }
-
-                AppendDump(result, vars.UserVars.ListVars(string.Empty), string.Empty, vars.UserVars);
-                AppendDump(result, vars.NSLocal.ListVars("!"), "!L~", vars.NSLocal);
-                AppendDump(result, vars.NSGlobal.ListVars("!"), "!G~", vars.NSGlobal);
-
-                if (result.Length >= 2)
-                {
-                    result.Length -= 2;
-                }
-
-                return result.ToString();
+                return BuildVarDump();
             }
             finally
             {
                 interpreterLock.EndWrite();
             }
+        }
+
+        /// <summary>
+        /// A variable dump only if the interpreter lock is free within the timeout. A script
+        /// line holding the lock may itself be waiting for the UI thread (MENU marshals its
+        /// commands there), so the UI thread must never block on this lock: it would wait for
+        /// the script line that is waiting for it.
+        /// </summary>
+        public bool TryGetVarDump(int millisecondsTimeout, out string dump)
+        {
+            dump = null;
+            if (!interpreterLock.TryBeginWrite(millisecondsTimeout))
+            {
+                return false;
+            }
+
+            try
+            {
+                dump = BuildVarDump();
+                return true;
+            }
+            finally
+            {
+                interpreterLock.EndWrite();
+            }
+        }
+
+        private string BuildVarDump()
+        {
+            System.Text.StringBuilder result = new System.Text.StringBuilder();
+
+            for (int i = 0; i < speedNames.Count; i++)
+            {
+                result.Append('#').Append(speedNames[i]).Append(": ")
+                    .Append(GetVar("#" + speedNames[i])).Append("\r\n");
+            }
+
+            AppendDump(result, vars.UserVars.ListVars(string.Empty), string.Empty, vars.UserVars);
+            AppendDump(result, vars.NSLocal.ListVars("!"), "!L~", vars.NSLocal);
+            AppendDump(result, vars.NSGlobal.ListVars("!"), "!G~", vars.NSGlobal);
+
+            if (result.Length >= 2)
+            {
+                result.Length -= 2;
+            }
+
+            return result.ToString();
         }
 
         private void AppendDump(

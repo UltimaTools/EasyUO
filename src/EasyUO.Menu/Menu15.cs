@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using Thread = System.Threading.Thread;
 using System.Windows.Forms;
 using EasyUO.Common.Graphics;
 using EasyUO.Common.Text;
@@ -30,6 +31,7 @@ namespace EasyUO.Menu
             new Dictionary<string, Control>(StringComparer.Ordinal);
 
         private readonly Timer burstTimer;
+        private readonly int uiThreadId;
         private bool burstHeld;
         private long burstStart;
 
@@ -40,6 +42,14 @@ namespace EasyUO.Menu
         {
             Form = new MenuForm();
             Form.CreateControl();
+
+            // CreateControl does not make a Form's handle. Without the handle,
+            // InvokeRequired answers false on the script thread, so the first MENU command
+            // would create the window there and the UI thread's variable reads would then
+            // Invoke back to a script thread that is waiting on them. Force the handle on the
+            // constructing (UI) thread and compare against that thread from now on.
+            uiThreadId = Thread.CurrentThread.ManagedThreadId;
+            _ = Form.Handle;   // force the window handle onto this thread
             Form.FormClosing += FormClosing;
 
             burstTimer = new Timer();
@@ -50,6 +60,11 @@ namespace EasyUO.Menu
         }
 
         public MenuForm Form { get; private set; }
+
+        private bool OnUiThread
+        {
+            get { return Thread.CurrentThread.ManagedThreadId == uiThreadId; }
+        }
 
         public string FontName;
         public HorizontalAlignment FontAlign;
@@ -67,14 +82,14 @@ namespace EasyUO.Menu
         {
             get
             {
-                return Form.InvokeRequired
+                return !OnUiThread
                     ? (string)Form.Invoke(new Func<string>(delegate { return menuButton; }))
                     : menuButton;
             }
 
             set
             {
-                if (Form.InvokeRequired)
+                if (!OnUiThread)
                 {
                     Form.Invoke(new Action(delegate { menuButton = value; }));
                 }
@@ -90,14 +105,14 @@ namespace EasyUO.Menu
         {
             get
             {
-                return Form.InvokeRequired
+                return !OnUiThread
                     ? (string)Form.Invoke(new Func<string>(delegate { return menuRes; }))
                     : menuRes;
             }
 
             set
             {
-                if (Form.InvokeRequired)
+                if (!OnUiThread)
                 {
                     Form.Invoke(new Action(delegate { menuRes = value; }));
                 }
@@ -129,7 +144,7 @@ namespace EasyUO.Menu
 
         public void Run(ParList line)
         {
-            if (Form.InvokeRequired)
+            if (!OnUiThread)
             {
                 ParList copy = Clone(line);
                 Form.Invoke(new Action(delegate { RunCore(copy); }));
@@ -142,7 +157,7 @@ namespace EasyUO.Menu
 
         private void Ui(Action action)
         {
-            if (Form.InvokeRequired)
+            if (!OnUiThread)
             {
                 Form.Invoke(action);
             }

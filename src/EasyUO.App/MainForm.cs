@@ -477,7 +477,12 @@ namespace EasyUO.App
 
             try
             {
-                string dump = document.Executor.GetVarDump();
+                // Never block the UI thread on the interpreter lock: a MENU command holds that
+                // lock while it waits for this thread to run the control update.
+                if (!document.Executor.TryGetVarDump(50, out string dump))
+                {
+                    return;
+                }
 
                 if (document != variablesDocument)
                 {

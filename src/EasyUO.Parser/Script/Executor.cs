@@ -119,6 +119,12 @@ namespace EasyUO.Parser.Script
             return parser.GetVarDump();
         }
 
+        /// <summary>A dump only if the interpreter is free within the timeout; never stalls the UI.</summary>
+        public bool TryGetVarDump(int millisecondsTimeout, out string dump)
+        {
+            return parser.TryGetVarDump(millisecondsTimeout, out dump);
+        }
+
         public int CurLine
         {
             get { return parser.CurLine; }

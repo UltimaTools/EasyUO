@@ -82,6 +82,35 @@ namespace EasyUO.Common.Tests
             }
         }
 
+        /// <summary>
+        /// The UI's variable refresh uses this so a script line that is waiting for the UI can
+        /// never be waiting on a lock the UI is itself blocked on.
+        /// </summary>
+        [Test]
+        public void Try_begin_write_gives_up_while_another_thread_holds_the_lock()
+        {
+            EuoLock target = new EuoLock();
+            target.BeginWrite();
+
+            try
+            {
+                bool acquired = true;
+                Thread other = new Thread(() => { acquired = target.TryBeginWrite(20); });
+
+                other.Start();
+                Assert.That(other.Join(10000), Is.True, "the probe thread did not finish");
+                Assert.That(acquired, Is.False, "the held lock must not be taken");
+            }
+            finally
+            {
+                target.EndWrite();
+            }
+
+            Assert.That(target.TryBeginWrite(20), Is.True);
+            target.EndWrite();
+            Assert.That(target.Depth, Is.Zero);
+        }
+
         [Test]
         public void Another_thread_acquires_after_a_full_unwind()
         {

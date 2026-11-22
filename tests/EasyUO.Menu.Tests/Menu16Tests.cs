@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Windows.Forms;
 using EasyUO.Parser.Menu;
 using EasyUO.Parser.Script;
 using NUnit.Framework;
@@ -57,6 +59,18 @@ namespace EasyUO.Menu.Tests
         {
             Assert.That(menu.MenuButton, Is.Empty);
             Assert.That(menu.MenuRes, Is.Empty);
+        }
+
+        [Test]
+        public void A_text_label_is_fitted_to_its_caption()
+        {
+            Run("MENU TEXT label 5 5 hello");
+
+            Label label = menu.Forms.First().Surface.Controls.OfType<Label>().Single();
+
+            Assert.That(label.Text, Is.EqualTo("hello"));
+            Assert.That(label.Width, Is.GreaterThan(0), "the VCL FitText width");
+            Assert.That(label.Height, Is.GreaterThan(0), "the VCL FitText height");
         }
 
         [Test]

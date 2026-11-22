@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
 using EasyUO.Parser.Menu;
 using EasyUO.Parser.Script;
 using NUnit.Framework;
@@ -51,6 +53,41 @@ namespace EasyUO.Menu.Tests
         private void Run(string text)
         {
             menu.Run(Line(text));
+        }
+
+        [Test]
+        public void A_text_label_keeps_its_default_black_on_grey_palette()
+        {
+            Run("MENU TEXT name 10 10 Hello");
+
+            Label label = (Label)menu.Form.Surface.Controls[0];
+
+            Assert.That(label.Text, Is.EqualTo("Hello"));
+            Assert.That(label.ForeColor.ToArgb(), Is.EqualTo(Color.Black.ToArgb()));
+            Assert.That(label.BackColor.ToArgb(), Is.EqualTo(SystemColors.Control.ToArgb()));
+            Assert.That(label.Width, Is.GreaterThan(0));
+            Assert.That(label.Height, Is.GreaterThan(0));
+
+            using (Bitmap bitmap = new Bitmap(label.Width, label.Height))
+            {
+                label.DrawToBitmap(bitmap, new Rectangle(0, 0, label.Width, label.Height));
+
+                bool dark = false;
+                for (int y = 0; y < bitmap.Height && !dark; y++)
+                {
+                    for (int x = 0; x < bitmap.Width; x++)
+                    {
+                        Color pixel = bitmap.GetPixel(x, y);
+                        if (pixel.R < 64 && pixel.G < 64 && pixel.B < 64)
+                        {
+                            dark = true;
+                            break;
+                        }
+                    }
+                }
+
+                Assert.That(dark, Is.True, "the label rendered no dark text pixels");
+            }
         }
 
         [Test]

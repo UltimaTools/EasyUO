@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using Thread = System.Threading.Thread;
 using System.Windows.Forms;
 using EasyUO.Common.Graphics;
 using EasyUO.Common.Text;
@@ -61,6 +62,7 @@ namespace EasyUO.Menu
         private readonly Dictionary<Control, string> tooltips = new Dictionary<Control, string>();
         private readonly Dictionary<Form, Size> clientSizes = new Dictionary<Form, Size>();
         private readonly MenuForm dispatcher;
+        private readonly int uiThreadId;
 
         private Defaults defaults = new Defaults();
         private Control protect;
@@ -72,20 +74,31 @@ namespace EasyUO.Menu
             dispatcher = new MenuForm();
             dispatcher.CreateControl();
             dispatcher.Visible = false;
+
+            // See Menu15: without a handle on the constructing thread, the first command would
+            // create the window on the script thread and the UI thread would deadlock invoking
+            // back into it.
+            uiThreadId = Thread.CurrentThread.ManagedThreadId;
+            _ = dispatcher.Handle;   // force the window handle onto this thread
+        }
+
+        private bool OnUiThread
+        {
+            get { return Thread.CurrentThread.ManagedThreadId == uiThreadId; }
         }
 
         public string MenuButton
         {
             get
             {
-                return dispatcher.InvokeRequired
+                return !OnUiThread
                     ? (string)dispatcher.Invoke(new Func<string>(delegate { return menuButton; }))
                     : menuButton == "form0" ? "CLOSED" : menuButton;
             }
 
             set
             {
-                if (dispatcher.InvokeRequired)
+                if (!OnUiThread)
                 {
                     dispatcher.Invoke(new Action(delegate { menuButton = value ?? string.Empty; }));
                 }
@@ -100,14 +113,14 @@ namespace EasyUO.Menu
         {
             get
             {
-                return dispatcher.InvokeRequired
+                return !OnUiThread
                     ? (string)dispatcher.Invoke(new Func<string>(delegate { return menuRes; }))
                     : menuRes;
             }
 
             set
             {
-                if (dispatcher.InvokeRequired)
+                if (!OnUiThread)
                 {
                     dispatcher.Invoke(new Action(delegate { menuRes = value ?? string.Empty; }));
                 }
@@ -148,7 +161,7 @@ namespace EasyUO.Menu
 
         public void Run(ParList line)
         {
-            if (dispatcher.InvokeRequired)
+            if (!OnUiThread)
             {
                 ParList copy = Clone(line);
                 dispatcher.Invoke(new Action(delegate { RunCore(copy); }));
@@ -1005,11 +1018,47 @@ namespace EasyUO.Menu
                 : SymbolFont.RemapForSymbolFont(text, control.Font.Name);
 
             control.Text = shown;
+
+            // Port of TMenu16Label.FitText: a 1.6 text control is created with Width=0 and
+            // AutoSize off, then measured to the VCL DrawText rectangle. Without this the
+            // label exists with the right caption and no visible width.
+            if (control is Label label)
+            {
+                FitText(label);
+            }
+
             if (item != null)
             {
                 item.RawText = text;
                 item.HasRaw = shown != text;
             }
+        }
+
+        /// <summary>
+        /// VCL's TCustomLabel.AdjustBounds: measure the caption with the label's font, then set
+        /// the bounds to the measured rectangle; a right-aligned label keeps its right edge.
+        /// </summary>
+        private static void FitText(Label label)
+        {
+            string text = label.Text;
+            if (text.Length == 0 || text == "&")
+            {
+                text += " ";
+            }
+
+            Size measured = TextRenderer.MeasureText(
+                text,
+                label.Font,
+                new Size(10000, 10000),
+                TextFormatFlags.ExpandTabs);
+
+            int left = label.Left;
+            if (label.TextAlign == ContentAlignment.TopRight)
+            {
+                left += label.Width - measured.Width;
+            }
+
+            label.SetBounds(left, label.Top, Math.Max(1, measured.Width), Math.Max(1, measured.Height));
         }
 
         private void ComboListAdd(string name, string text)
@@ -1297,7 +1346,7 @@ namespace EasyUO.Menu
 
         private void Ui(Action action)
         {
-            if (dispatcher.InvokeRequired)
+            if (!OnUiThread)
             {
                 dispatcher.Invoke(action);
             }
