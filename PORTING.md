@@ -263,7 +263,7 @@ two version fingerprints and a real attach -- is exercised live.
 ### Where the port had got to
 
 `common/`, the whole `uo/` engine, seventeen parser units and the first interpreter slice are
-ported and green (788 tests). The interpreter now has its state, `Clear`, the line engine, the
+ported and green (872 tests). The interpreter now has its state, `Clear`, the line engine, the
 variable table, SET/HALT, the control-flow pass (IF/ELSE, FOR, WHILE/UNTIL, GOTO, GOSUB/SUB/
 RETURN, CALL, EXIT, DELETEVAR and namespaces), the text/waiting pass (STR, WAIT/WAITFOR/SLEEP,
 LINESPERCYCLE, ONHOTKEY), the SQL command end to end, and the OS wrappers (DISPLAY, EXECUTE,
@@ -280,8 +280,11 @@ to cursor, condition and clear, with a dot in the editor's gutter and the line l
 bar). Its toolbar carries the Pascal icon set, and its registry settings (the move-cursor flag
 behind `#Opts`, Find's options and history, the recent-file list and the panel's visibility) are
 in. The MENU Designer
-now opens/saves scripts and previews them through the real 1.6 engine; its canvas and inspector
-are still to come. The Updater has its real scan window. The live-client side of the new group is
+now opens/saves scripts and previews them through the real 1.6 engine, and its headless core is
+ported and tested: the document model and type tables (`Menu.Design/MdModel`, `MdTypes`), the
+canvas geometry (`MdGeometry`), the interpreter-faithful line reader (`MdScript`), the script
+generator (`MdGenerate`) and the script importer (`MdImport`, which replays the lines through a
+real `Menu16`). Its canvas and property inspector are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`
 and the unit is independently testable; its interpreter-driven cases can follow as `SqlProc`
 lands.

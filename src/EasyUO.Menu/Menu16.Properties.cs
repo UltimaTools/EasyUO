@@ -36,6 +36,49 @@ namespace EasyUO.Menu
 
         private const int MtDefault = 0x400;
 
+        /// <summary>
+        /// Does a control of <paramref name="kind"/> have <paramref name="property"/>? The
+        /// designer's type table asks this instead of copying the masks, so a new property in
+        /// the table reaches the designer without a second list to keep in step.
+        /// </summary>
+        public static bool KindHasProperty(int kind, string property)
+        {
+            for (int i = 0; i < Props.Length; i++)
+            {
+                if (Latin1.AsciiLower(Props[i].Name) == Latin1.AsciiLower(property)
+                    && (Props[i].Mask & kind) != 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>The registry's controls in creation order, for the designer's importer.</summary>
+        public int RegistryCount
+        {
+            get { return items.Count; }
+        }
+
+        /// <summary>The registered name at <paramref name="index"/> (already lower-case).</summary>
+        public string RegistryName(int index)
+        {
+            return items[index].Name;
+        }
+
+        /// <summary>The control at <paramref name="index"/>.</summary>
+        public Control RegistryControl(int index)
+        {
+            return items[index].Control;
+        }
+
+        /// <summary>The <c>MT_*</c> kind at <paramref name="index"/>.</summary>
+        public int RegistryKind(int index)
+        {
+            return items[index].Kind;
+        }
+
         private sealed class PropRow
         {
             public string Name;
@@ -628,6 +671,15 @@ namespace EasyUO.Menu
         public string DefaultParentName
         {
             get { return NameOf(defaults.Parent); }
+        }
+
+        /// <summary>
+        /// The control a script sees as this control's parent: a form, not the borderless
+        /// surface panel its controls actually live on.
+        /// </summary>
+        public static Control ScriptParent(Control control)
+        {
+            return ParentOf(control);
         }
 
         private string NameOf(Control control)

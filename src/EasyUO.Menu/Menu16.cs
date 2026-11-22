@@ -36,6 +36,19 @@ namespace EasyUO.Menu
         private const int MtImage = 0x200;
         private const int MtMemo = 0x800;
 
+        // The same kinds under names the designer may use: its type table is keyed by them.
+        public const int KindForm = MtForm;
+        public const int KindPanel = MtPanel;
+        public const int KindText = MtText;
+        public const int KindButton = MtButton;
+        public const int KindEdit = MtEdit;
+        public const int KindCheck = MtCheck;
+        public const int KindRadio = MtRadio;
+        public const int KindCombo = MtCombo;
+        public const int KindList = MtList;
+        public const int KindImage = MtImage;
+        public const int KindMemo = MtMemo;
+
         private sealed class Item
         {
             public string Name;
@@ -961,7 +974,7 @@ namespace EasyUO.Menu
             shape.FillColor = fillColour;
             shape.Parent = DefaultBox();
             created.Add(shape);
-            AddCtrl(shape, name, MtPanel);
+            AddCtrl(shape, name, MtImage);
         }
 
         ////////////////////////////////////////////////////////////////////////////////
