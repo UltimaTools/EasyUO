@@ -312,10 +312,13 @@ scheme `YY.MM.DD.<commit>`: `tools/gen-version.ps1` writes `src/EasyUO.Common/Re
 before that project builds, and the file is git-ignored.
 
 A live check of the published `uo.dll` against a 7.0.119.0 `client_beta.exe` attaches and answers
-`CliNr`, `CliCnt`, `CliVer`, `Shard` and the character position, but `CharName` and the
-status-gump variables (Hits/Mana/Str/...) read zero. The client data tables end at 7.0.117.1,
-so this is a new-client delta to add, not an ABI problem. The capture replay's own client was
-7.0.98.1; the 7.0.119 layout is the next live-client slice.
+`CliNr`, `CliCnt`, `CliVer`, `Shard`, the character position, name and every status-gump value
+(Hits/Mana/Stam, Str/Dex/Int, Gold, Weight, AR, followers) exactly as the client's status window
+shows. That client no longer links the status gump from the character field the older layout
+uses; `GetStat` now falls back to the `"status gump"` node in the client's gump list, which has
+the same stat layout. The check also found `Gold` reading a compact-layout offset the original
+never used (it is back to the original's `BSTATNAME + $34` dword), and `CharID` reading zero until
+it falls back to the character object's serial eight bytes after the shared item-header offset.
 
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace

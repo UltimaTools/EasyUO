@@ -216,12 +216,47 @@ namespace EasyUO.Engine.Client
         /// <summary>
         /// The character's stat block: the character object, then its stat object. True when there
         /// is no character to ask, which is what every stat accessor reports as "no value".
+        ///
+        /// Some clients (the 7.0.119 beta among them) no longer link the status gump from that
+        /// character field; the gump itself is still in the client's gump list under "status
+        /// gump", with the same stat layout. Falling back to it keeps #CharName, #Hits and the
+        /// rest working there without changing the normal path.
         /// </summary>
         private bool GetStat(out uint address)
         {
             address = ReadDword(clientData.CHARPTR);
             address = ReadDword(unchecked(address + clientData.BITEMID + 0x10));
+
+            if (address == 0)
+            {
+                address = FindStatusGump();
+            }
+
             return address == 0;
+        }
+
+        /// <summary>The "status gump" node in the client's gump list, or 0.</summary>
+        private uint FindStatusGump()
+        {
+            uint cursor = unchecked(clientData.CONTPOS - clientData.BCONTNEXT);
+
+            for (int i = 0; i < 1024; i++)
+            {
+                cursor = ReadDword(unchecked(cursor + clientData.BCONTNEXT));
+
+                if (cursor == 0)
+                {
+                    return 0;
+                }
+
+                uint namePointer = ReadDword(unchecked(cursor + 0x08));
+                if (ReadString(namePointer, 32) == "status gump")
+                {
+                    return cursor;
+                }
+            }
+
+            return 0;
         }
 
         /// <summary>
@@ -355,7 +390,11 @@ namespace EasyUO.Engine.Client
             get
             {
                 uint character = ReadDword(clientData.CHARPTR);
-                return ReadDword(unchecked(character + clientData.BITEMID));
+                uint id = ReadDword(unchecked(character + clientData.BITEMID));
+
+                // The 7.0.119 beta's character object carries the serial eight bytes after the
+                // item-header offset the older layout shares with the other objects.
+                return id != 0 ? id : ReadDword(unchecked(character + clientData.BITEMID + 8));
             }
         }
 
@@ -619,8 +658,10 @@ namespace EasyUO.Engine.Client
                     return 0;
                 }
 
-                uint offset = CompactStatBlock ? 0x32u : 0x1Eu + 0x22;
-                int value = unchecked((int)ReadDword(unchecked(address + clientData.BSTATNAME + offset)));
+                // The original reads BSTATNAME + $1E + 22, where 22 is decimal: +$34. It does
+                // not move with the compact stat block.
+                int value = unchecked((int)ReadDword(
+                    unchecked(address + clientData.BSTATNAME + 0x34u)));
                 VarRes = true;
                 return value;
             }
