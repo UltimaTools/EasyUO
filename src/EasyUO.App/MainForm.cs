@@ -9,6 +9,7 @@ using EasyUO.App.Dialogs;
 using EasyUO.App.Editor;
 using EasyUO.App.Find;
 using EasyUO.App.Settings;
+using EasyUO.App.Resources;
 using EasyUO.Common.Text;
 using EasyUO.Common.UI;
 using EasyUO.Engine.Client;
@@ -21,9 +22,9 @@ namespace EasyUO.App
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>. Syntax
     /// highlighting, Find/Replace, Ctrl+Space completion, the call-stack panel, the breakpoint
-    /// commands with their gutter markers, and the registry-backed settings (the move-cursor
-    /// flag, Find's options/history, the recent-file list and the panel's visibility) are in;
-    /// the toolbar icons are still to come.
+    /// commands with their gutter markers, the Pascal toolbar icon set and the registry-backed
+    /// settings (the move-cursor flag, Find's options/history, the recent-file list and the
+    /// panel's visibility) are in.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -45,6 +46,7 @@ namespace EasyUO.App
         private readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
         private readonly AppSettings settings = AppSettings.Open();
         private readonly List<string> recentFiles = new List<string>();
+        private readonly ImageList toolbarIcons = new ImageList();
 
         private int untitled;
         private ScriptDocument variablesDocument;
@@ -74,6 +76,10 @@ namespace EasyUO.App
             Interpreter.MCDefault = !settings.DontMoveCursor;
             recentFiles.AddRange(RecentFiles.Parse(settings.Reopen));
 
+            toolbarIcons.ImageSize = new Size(16, 16);
+            toolbarIcons.ColorDepth = ColorDepth.Depth32Bit;
+            ToolbarIcons.LoadInto(toolbarIcons);
+
             BuildMenu();
             BuildLayout();
 
@@ -98,25 +104,34 @@ namespace EasyUO.App
         private void BuildMenu()
         {
             MenuStrip menu = new MenuStrip();
+            menu.ImageList = toolbarIcons;
 
             ToolStripMenuItem file = new ToolStripMenuItem("&File");
-            file.DropDownItems.Add("&New", null, delegate { NewTab(); });
-            file.DropDownItems.Add("&Open...", null, delegate { OpenFile(); });
+            ToolStripItem newItem = file.DropDownItems.Add("&New", null, delegate { NewTab(); });
+            newItem.ImageKey = "New";
+            ToolStripItem openItem = file.DropDownItems.Add("&Open...", null, delegate { OpenFile(); });
+            openItem.ImageKey = "Open";
             ToolStripMenuItem reopen = new ToolStripMenuItem("&Reopen");
+            reopen.ImageKey = "Reopen";
             reopen.DropDownOpening += delegate { BuildReopenMenu(reopen); };
             reopen.DropDownItems.Add("...");
             file.DropDownItems.Add(reopen);
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add("&Save", null, delegate { SaveFile(false); });
-            file.DropDownItems.Add("Save &As...", null, delegate { SaveFile(true); });
+            ToolStripItem saveItem = file.DropDownItems.Add("&Save", null, delegate { SaveFile(false); });
+            saveItem.ImageKey = "Save";
+            ToolStripItem saveAsItem = file.DropDownItems.Add("Save &As...", null, delegate { SaveFile(true); });
+            saveAsItem.ImageKey = "SaveAll";
             file.DropDownItems.Add(new ToolStripSeparator());
-            file.DropDownItems.Add("E&xit", null, delegate { Close(); });
+            ToolStripItem exitItem = file.DropDownItems.Add("E&xit", null, delegate { Close(); });
+            exitItem.ImageKey = "Close";
 
             ToolStripMenuItem edit = new ToolStripMenuItem("&Edit");
             ToolStripMenuItem find = new ToolStripMenuItem("&Find...", null, delegate { ShowFind(false); });
             find.ShortcutKeys = Keys.Control | Keys.F;
+            find.ImageKey = "Find";
             ToolStripMenuItem replace = new ToolStripMenuItem("&Replace...", null, delegate { ShowFind(true); });
             replace.ShortcutKeys = Keys.Control | Keys.H;
+            replace.ImageKey = "Replace";
             ToolStripMenuItem findNext = new ToolStripMenuItem("Find &Next", null, delegate { FindAgain(false); });
             findNext.ShortcutKeys = Keys.F3;
             ToolStripMenuItem findPrevious = new ToolStripMenuItem("Find Pre&vious", null, delegate { FindAgain(true); });
@@ -132,9 +147,12 @@ namespace EasyUO.App
             edit.DropDownItems.Add(complete);
 
             ToolStripMenuItem script = new ToolStripMenuItem("&Script");
-            script.DropDownItems.Add("&Run", null, delegate { Run(); });
-            script.DropDownItems.Add("&Pause", null, delegate { Pause(); });
-            script.DropDownItems.Add("S&top", null, delegate { Stop(); });
+            ToolStripItem runItem = script.DropDownItems.Add("&Run", null, delegate { Run(); });
+            runItem.ImageKey = "Start";
+            ToolStripItem pauseItem = script.DropDownItems.Add("&Pause", null, delegate { Pause(); });
+            pauseItem.ImageKey = "Pause";
+            ToolStripItem stopItem = script.DropDownItems.Add("S&top", null, delegate { Stop(); });
+            stopItem.ImageKey = "Stop";
             script.DropDownItems.Add(new ToolStripSeparator());
             script.DropDownItems.Add("Step &Into", null, delegate { Step(Executor.StepInto); });
             script.DropDownItems.Add("Step &Over", null, delegate { Step(Executor.StepOver); });
@@ -189,18 +207,36 @@ namespace EasyUO.App
             menu.Items.Add(tools);
             menu.Items.Add(help);
             MainMenuStrip = menu;
-            Controls.Add(menu);
+        }
+
+        private static ToolStripButton ToolButton(
+            string text, string imageKey, EventHandler click)
+        {
+            ToolStripButton button = new ToolStripButton(text, null, click);
+            button.ImageKey = imageKey;
+            button.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+            button.TextImageRelation = TextImageRelation.ImageAboveText;
+            button.ToolTipText = text;
+            return button;
         }
 
         private void BuildLayout()
         {
             ToolStrip toolbar = new ToolStrip();
             toolbar.GripStyle = ToolStripGripStyle.Hidden;
-            toolbar.Items.Add(new ToolStripButton("Run", null, delegate { Run(); }));
-            toolbar.Items.Add(new ToolStripButton("Pause", null, delegate { Pause(); }));
-            toolbar.Items.Add(new ToolStripButton("Stop", null, delegate { Stop(); }));
+            toolbar.ImageList = toolbarIcons;
+            toolbar.ImageScalingSize = new Size(16, 16);
+            toolbar.AutoSize = true;
+            toolbar.Padding = new Padding(4, 2, 4, 2);
+            toolbar.Items.Add(ToolButton("New", "New", delegate { NewTab(); }));
+            toolbar.Items.Add(ToolButton("Open", "Open", delegate { OpenFile(); }));
+            toolbar.Items.Add(ToolButton("Save", "Save", delegate { SaveFile(false); }));
             toolbar.Items.Add(new ToolStripSeparator());
-            toolbar.Items.Add(new ToolStripButton("Step", null, delegate { Step(Executor.StepInto); }));
+            toolbar.Items.Add(ToolButton("Find", "Find", delegate { ShowFind(false); }));
+            toolbar.Items.Add(new ToolStripSeparator());
+            toolbar.Items.Add(ToolButton("Run", "Start", delegate { Run(); }));
+            toolbar.Items.Add(ToolButton("Pause", "Pause", delegate { Pause(); }));
+            toolbar.Items.Add(ToolButton("Stop", "Stop", delegate { Stop(); }));
             toolbar.Items.Add(new ToolStripSeparator());
             toolbar.Items.Add(new ToolStripLabel("Client:"));
             clientBox = new ToolStripComboBox();
@@ -271,6 +307,7 @@ namespace EasyUO.App
             Controls.Add(split);
             Controls.Add(toolbar);
             Controls.Add(status);
+            Controls.Add(MainMenuStrip);
 
             // WinForms adds in reverse z-order; keep the menu above the toolbar and the working
             // area above the status strip.
@@ -1449,6 +1486,16 @@ namespace EasyUO.App
             document.Editor.SelectionLength = 0;
             document.Editor.ScrollToCaret();
             document.Editor.Focus();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+
+            if (disposing)
+            {
+                toolbarIcons.Dispose();
+            }
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

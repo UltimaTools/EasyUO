@@ -277,9 +277,9 @@ script-tab editor with Run/Pause/Stop/Step, open/save, a live variable view, a s
 palette (editor, designer and updater), the EasyUO syntax highlighter, Find/Replace window,
 Ctrl+Space completion, the pause-time call-stack panel and the breakpoint commands (toggle, run
 to cursor, condition and clear, with a dot in the editor's gutter and the line list in the status
-bar). Its registry settings (the move-cursor flag behind `#Opts`, Find's options and history,
-the recent-file list and the panel's visibility) are in; the toolbar icons are still to come.
-The MENU Designer
+bar). Its toolbar carries the Pascal icon set, and its registry settings (the move-cursor flag
+behind `#Opts`, Find's options and history, the recent-file list and the panel's visibility) are
+in. The MENU Designer
 now opens/saves scripts and previews them through the real 1.6 engine; its canvas and inspector
 are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`

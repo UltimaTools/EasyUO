@@ -73,10 +73,10 @@ ids.
 - MENU 1.6 has eighteen exact report probes green; the `duplicates` click probe and the
   geometry/pixel replay are still open. Focus first on the common controls and scripts, not every
   1.6 edge case.
-- The app is a functional editor, not the finished Pascal main window: the toolbar icons are
-  missing. A shared sandstone palette across the editor, designer and updater, syntax
-  highlighting, Find/Replace, Ctrl+Space completion, the pause-time call-stack panel, the
-  breakpoint commands (with the editor gutter dot and the line list in the status bar), and the
-  registry-backed settings (move cursor, Find state, recent files, call-stack visibility) are in.
+- The app is a functional editor: a shared sandstone palette across the editor, designer and
+  updater, syntax highlighting, Find/Replace, Ctrl+Space completion, the pause-time call-stack
+  panel, the breakpoint commands (with the editor gutter dot and the line list in the status
+  bar), the Pascal toolbar icon set, and the registry-backed settings (move cursor, Find state,
+  recent files, call-stack visibility) are in.
 - The designer has text editing and live preview, not the canvas or inspector.
 - The updater has the scanner but not a save/compare workflow.
