@@ -202,7 +202,10 @@ namespace EasyUO.Menu
                 using (Image image = Image.FromFile(fileName))
                 using (Graphics graphics = Graphics.FromImage(bitmap))
                 {
-                    graphics.DrawImage(image, x, y);
+                    // Pixel size, not the file's DPI-scaled physical size: 1.6 drew the bitmap
+                    // one source pixel per destination pixel.
+                    graphics.DrawImage(
+                        image, new Rectangle(x, y, image.Width, image.Height));
                 }
 
                 MakeTransparent(bitmap);
