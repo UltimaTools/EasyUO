@@ -311,6 +311,12 @@ The build stamps `#ReforgedVer`, the title bars and the generator's header with 
 scheme `YY.MM.DD.<commit>`: `tools/gen-version.ps1` writes `src/EasyUO.Common/ReforgedVersion.cs`
 before that project builds, and the file is git-ignored.
 
+A live check of the published `uo.dll` against a 7.0.119.0 `client_beta.exe` attaches and answers
+`CliNr`, `CliCnt`, `CliVer`, `Shard` and the character position, but `CharName` and the
+status-gump variables (Hits/Mana/Str/...) read zero. The client data tables end at 7.0.117.1,
+so this is a new-client delta to add, not an ABI problem. The capture replay's own client was
+7.0.98.1; the 7.0.119 layout is the next live-client slice.
+
 One finding from starting the interpreter, recorded here so it is not rediscovered the hard way:
 its `Clear` is a hub, not a reset. It clears the frame stack, the variables and the namespace
 stack, and also calls `UOCmd.IgnoreItemReset`, `MenuStart` (MENU 1.5/1.6 selection), `Sql.Close`
