@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Windows.Forms;
+
+namespace EasyUO.App.Find
+{
+    /// <summary>
+    /// The app's Find/Replace window. The search itself is <see cref="FindEngine"/>; the app
+    /// shell owns the editor state and performs the selection and replacement through the
+    /// methods on <see cref="MainForm"/> that this form calls. The window is non-modal and
+    /// remembers its find/replace history for the session.
+    /// </summary>
+    public sealed class FindReplaceForm : Form
+    {
+        private readonly MainForm host;
+        private readonly ComboBox findBox = new ComboBox();
+        private readonly ComboBox replaceBox = new ComboBox();
+        private readonly CheckBox matchCase = new CheckBox();
+        private readonly CheckBox wholeWord = new CheckBox();
+        private readonly CheckBox regularExpression = new CheckBox();
+        private readonly CheckBox wrapAround = new CheckBox();
+        private readonly RadioButton scopeScript = new RadioButton();
+        private readonly RadioButton scopeSelection = new RadioButton();
+        private readonly RadioButton scopeAll = new RadioButton();
+        private readonly RadioButton directionDown = new RadioButton();
+        private readonly RadioButton directionUp = new RadioButton();
+        private readonly Label status = new Label();
+        private readonly List<string> findHistory = new List<string>();
+        private readonly List<string> replaceHistory = new List<string>();
+        private readonly Button findButton = new Button();
+        private readonly Button replaceButton = new Button();
+        private readonly Button replaceAllButton = new Button();
+        private readonly Button closeButton = new Button();
+
+        public FindReplaceForm(MainForm host)
+        {
+            this.host = host;
+
+            Text = "Find and Replace";
+            FormBorderStyle = FormBorderStyle.FixedDialog;
+            MaximizeBox = false;
+            MinimizeBox = false;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(440, 272);
+            KeyPreview = true;
+
+            AddLabel("&Find:", 8, 12);
+            AddLabel("Re&place:", 8, 42);
+            AddBox(findBox, 70, 8, 254);
+            AddBox(replaceBox, 70, 38, 254);
+
+            AddButton(findButton, "Find &Next", 334, 7, FindClick);
+            AddButton(replaceButton, "R&eplace", 334, 37, ReplaceClick);
+            AddButton(replaceAllButton, "Replace &All", 334, 67, ReplaceAllClick);
+
+            AddCheck(matchCase, "Match &case", 8, 72);
+            AddCheck(wholeWord, "&Whole word", 8, 94);
+            AddCheck(regularExpression, "Re&gular expression", 8, 116);
+            AddCheck(wrapAround, "W&rap around", 170, 72);
+            wrapAround.Checked = true;
+
+            GroupBox scope = AddGroup("Scope", 8, 142, 424);
+            AddRadio(scope, scopeScript, "Current &script", 8, 18, true);
+            AddRadio(scope, scopeSelection, "Se&lection", 140, 18, false);
+            AddRadio(scope, scopeAll, "All open scrip&ts", 250, 18, false);
+
+            GroupBox direction = AddGroup("Direction", 8, 190, 180);
+            AddRadio(direction, directionDown, "&Down", 8, 18, true);
+            AddRadio(direction, directionUp, "&Up", 90, 18, false);
+
+            status.Left = 8;
+            status.Top = 240;
+            status.Width = 318;
+            status.Height = 20;
+            status.AutoEllipsis = true;
+            Controls.Add(status);
+
+            AddButton(closeButton, "Close", 334, 240, delegate { Hide(); });
+
+            KeyDown += DialogKeyDown;
+            findBox.KeyDown += DialogKeyDown;
+            replaceBox.KeyDown += DialogKeyDown;
+
+            AcceptButton = findButton;
+            CancelButton = closeButton;
+        }
+
+        public void ShowFind()
+        {
+            Open(false);
+        }
+
+        public void ShowReplace()
+        {
+            Open(true);
+        }
+
+        public void FindAgain(bool backwards)
+        {
+            directionUp.Checked = backwards;
+            directionDown.Checked = !backwards;
+            FindClick(null, EventArgs.Empty);
+        }
+
+        public FindSettings CurrentSettings
+        {
+            get { return Settings(); }
+        }
+
+        private void Open(bool replace)
+        {
+            string selected = host.FindPrefill();
+            if (!string.IsNullOrEmpty(selected))
+            {
+                findBox.Text = selected;
+                if (selected.IndexOf('\n') >= 0)
+                {
+                    scopeSelection.Checked = true;
+                }
+            }
+
+            if (findBox.Text.Length > 0)
+            {
+                findBox.SelectAll();
+            }
+            else
+            {
+                findBox.Focus();
+            }
+
+            if (replace)
+            {
+                replaceBox.Focus();
+                replaceBox.SelectAll();
+            }
+            else
+            {
+                findBox.Focus();
+            }
+
+            Show(host);
+            BringToFront();
+            Activate();
+        }
+
+        private FindSettings Settings()
+        {
+            return new FindSettings
+            {
+                FindText = findBox.Text,
+                ReplaceText = replaceBox.Text,
+                MatchCase = matchCase.Checked,
+                WholeWord = wholeWord.Checked,
+                RegularExpression = regularExpression.Checked,
+                WrapAround = wrapAround.Checked,
+                Backwards = directionUp.Checked,
+                Scope = scopeSelection.Checked
+                    ? FindScope.Selection
+                    : scopeAll.Checked ? FindScope.AllScripts : FindScope.Script,
+            };
+        }
+
+        private void FindClick(object sender, EventArgs e)
+        {
+            FindSettings settings = Settings();
+            if (!FindEngine.Validate(settings, out string error))
+            {
+                status.Text = error;
+                return;
+            }
+
+            if (string.IsNullOrEmpty(settings.FindText))
+            {
+                status.Text = "Enter something to find.";
+                return;
+            }
+
+            FindEngine.Remember(findHistory, settings.FindText);
+            FindEngine.Remember(replaceHistory, settings.ReplaceText);
+            SyncHistory(findBox, findHistory);
+            SyncHistory(replaceBox, replaceHistory);
+
+            status.Text = host.FindNext(settings);
+        }
+
+        private void ReplaceClick(object sender, EventArgs e)
+        {
+            FindSettings settings = Settings();
+            if (!FindEngine.Validate(settings, out string error))
+            {
+                status.Text = error;
+                return;
+            }
+
+            if (string.IsNullOrEmpty(settings.FindText))
+            {
+                status.Text = "Enter something to find.";
+                return;
+            }
+
+            FindEngine.Remember(findHistory, settings.FindText);
+            FindEngine.Remember(replaceHistory, settings.ReplaceText);
+            SyncHistory(findBox, findHistory);
+            SyncHistory(replaceBox, replaceHistory);
+
+            status.Text = host.ReplaceCurrent(settings);
+        }
+
+        private void ReplaceAllClick(object sender, EventArgs e)
+        {
+            FindSettings settings = Settings();
+            if (!FindEngine.Validate(settings, out string error))
+            {
+                status.Text = error;
+                return;
+            }
+
+            if (string.IsNullOrEmpty(settings.FindText))
+            {
+                status.Text = "Enter something to find.";
+                return;
+            }
+
+            FindEngine.Remember(findHistory, settings.FindText);
+            FindEngine.Remember(replaceHistory, settings.ReplaceText);
+            SyncHistory(findBox, findHistory);
+            SyncHistory(replaceBox, replaceHistory);
+
+            status.Text = host.ReplaceAll(settings);
+        }
+
+        private void DialogKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                e.Handled = true;
+                Hide();
+            }
+            else if (e.KeyCode == Keys.Enter)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                if (e.Shift)
+                {
+                    FindAgain(true);
+                }
+                else
+                {
+                    FindClick(null, EventArgs.Empty);
+                }
+            }
+        }
+
+        private void AddLabel(string text, int x, int y)
+        {
+            Label label = new Label();
+            label.Text = text;
+            label.Left = x;
+            label.Top = y;
+            label.AutoSize = true;
+            Controls.Add(label);
+        }
+
+        private void AddBox(ComboBox box, int x, int y, int width)
+        {
+            box.Left = x;
+            box.Top = y;
+            box.Width = width;
+            box.DropDownStyle = ComboBoxStyle.DropDown;
+            box.DropDownHeight = 200;
+            Controls.Add(box);
+        }
+
+        private void AddButton(Button button, string text, int x, int y, EventHandler click)
+        {
+            button.Text = text;
+            button.Left = x;
+            button.Top = y;
+            button.Width = 98;
+            button.Height = 25;
+            button.Click += click;
+            Controls.Add(button);
+        }
+
+        private void AddCheck(CheckBox box, string text, int x, int y)
+        {
+            box.Text = text;
+            box.Left = x;
+            box.Top = y;
+            box.AutoSize = true;
+            Controls.Add(box);
+        }
+
+        private GroupBox AddGroup(string text, int x, int y, int width)
+        {
+            GroupBox group = new GroupBox();
+            group.Text = text;
+            group.Left = x;
+            group.Top = y;
+            group.Width = width;
+            group.Height = 44;
+            Controls.Add(group);
+            return group;
+        }
+
+        private void AddRadio(
+            GroupBox parent, RadioButton radio, string text, int x, int y, bool selected)
+        {
+            radio.Text = text;
+            radio.Left = x;
+            radio.Top = y;
+            radio.AutoSize = true;
+            radio.Checked = selected;
+            parent.Controls.Add(radio);
+        }
+
+        private static void SyncHistory(ComboBox box, List<string> history)
+        {
+            object selected = box.Text;
+            box.BeginUpdate();
+            try
+            {
+                box.Items.Clear();
+                for (int i = 0; i < history.Count; i++)
+                {
+                    box.Items.Add(history[i]);
+                }
+            }
+            finally
+            {
+                box.EndUpdate();
+            }
+
+            box.Text = selected as string ?? string.Empty;
+        }
+    }
+}

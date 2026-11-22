@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 using EasyUO.App.Editor;
+using EasyUO.App.Find;
 using EasyUO.Common.Text;
 using EasyUO.Engine.Client;
 using EasyUO.Menu;
@@ -16,7 +17,8 @@ namespace EasyUO.App
     /// <summary>
     /// The editor shell: one script tab per document, the executor behind Run/Stop/Step, and the
     /// variable view. This is the functional first pass of <c>easyuo/main.pas</c>; the Pascal
-    /// window's toolbar icons, find dialog, code completion and settings are still to come.
+    /// window's toolbar icons, code completion and settings are still to come. Syntax highlighting
+    /// and the Find/Replace window are in.
     /// </summary>
     public sealed class MainForm : Form
     {
@@ -32,6 +34,19 @@ namespace EasyUO.App
 
         private int untitled;
         private ScriptDocument variablesDocument;
+        private FindReplaceForm findForm;
+        private FindSettings lastFindSettings;
+        private readonly FindState findState = new FindState();
+
+        private sealed class FindState
+        {
+            public int Document = -1;
+            public int RangeStart;
+            public int RangeLength;
+            public bool HasMatch;
+            public string SettingsKey = string.Empty;
+            public FindMatch Match;
+        }
 
         public MainForm()
         {
@@ -72,6 +87,21 @@ namespace EasyUO.App
             file.DropDownItems.Add(new ToolStripSeparator());
             file.DropDownItems.Add("E&xit", null, delegate { Close(); });
 
+            ToolStripMenuItem edit = new ToolStripMenuItem("&Edit");
+            ToolStripMenuItem find = new ToolStripMenuItem("&Find...", null, delegate { ShowFind(false); });
+            find.ShortcutKeys = Keys.Control | Keys.F;
+            ToolStripMenuItem replace = new ToolStripMenuItem("&Replace...", null, delegate { ShowFind(true); });
+            replace.ShortcutKeys = Keys.Control | Keys.H;
+            ToolStripMenuItem findNext = new ToolStripMenuItem("Find &Next", null, delegate { FindAgain(false); });
+            findNext.ShortcutKeys = Keys.F3;
+            ToolStripMenuItem findPrevious = new ToolStripMenuItem("Find Pre&vious", null, delegate { FindAgain(true); });
+            findPrevious.ShortcutKeys = Keys.Shift | Keys.F3;
+            edit.DropDownItems.Add(find);
+            edit.DropDownItems.Add(replace);
+            edit.DropDownItems.Add(new ToolStripSeparator());
+            edit.DropDownItems.Add(findNext);
+            edit.DropDownItems.Add(findPrevious);
+
             ToolStripMenuItem script = new ToolStripMenuItem("&Script");
             script.DropDownItems.Add("&Run", null, delegate { Run(); });
             script.DropDownItems.Add("&Pause", null, delegate { Pause(); });
@@ -93,6 +123,7 @@ namespace EasyUO.App
             });
 
             menu.Items.Add(file);
+            menu.Items.Add(edit);
             menu.Items.Add(script);
             menu.Items.Add(help);
             MainMenuStrip = menu;
@@ -289,6 +320,463 @@ namespace EasyUO.App
             {
                 document.Page.Text = document.Name + "*";
             }
+        }
+
+        ////////////////////////////////////////////////////////////////////////////////
+        // Find and replace. FindEngine does the searching; this side owns the tab state,
+        // the current selection and the editor write.
+        ////////////////////////////////////////////////////////////////////////////////
+
+        private void ShowFind(bool replace)
+        {
+            if (findForm == null || findForm.IsDisposed)
+            {
+                findForm = new FindReplaceForm(this);
+            }
+
+            if (replace)
+            {
+                findForm.ShowReplace();
+            }
+            else
+            {
+                findForm.ShowFind();
+            }
+        }
+
+        private void FindAgain(bool backwards)
+        {
+            if (findForm != null && findForm.Visible)
+            {
+                findForm.FindAgain(backwards);
+                return;
+            }
+
+            if (lastFindSettings == null)
+            {
+                ShowFind(false);
+                return;
+            }
+
+            FindSettings settings = CloneSettings(lastFindSettings);
+            settings.Backwards = backwards;
+            statusText.Text = FindNext(settings);
+        }
+
+        /// <summary>The selected text, or the word at the caret including a variable sigil.</summary>
+        public string FindPrefill()
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return string.Empty;
+            }
+
+            EuoEditor editor = document.Editor;
+            if (editor.SelectionLength > 0)
+            {
+                return editor.SelectedText;
+            }
+
+            string text = editor.Text;
+            int caret = Math.Max(0, Math.Min(editor.SelectionStart, text.Length));
+            int start = caret;
+            int end = caret;
+
+            while (start > 0 && IsFindWordChar(text[start - 1]))
+            {
+                start--;
+            }
+
+            while (end < text.Length && IsFindWordChar(text[end]))
+            {
+                end++;
+            }
+
+            return start == end ? string.Empty : text.Substring(start, end - start);
+        }
+
+        /// <summary>Finds the next match and moves the active editor's selection to it.</summary>
+        public string FindNext(FindSettings settings)
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return "No script.";
+            }
+
+            if (!FindEngine.Validate(settings, out string error))
+            {
+                return error;
+            }
+
+            if (string.IsNullOrEmpty(settings.FindText))
+            {
+                return "Enter something to find.";
+            }
+
+            lastFindSettings = CloneSettings(settings);
+            string key = SettingsKey(settings);
+            if (findState.SettingsKey != key)
+            {
+                findState.SettingsKey = key;
+                findState.HasMatch = false;
+                findState.Document = -1;
+                findState.RangeLength = 0;
+                findState.Match = null;
+            }
+
+            int active = DocumentIndex(document);
+            int rangeStart = 0;
+            int rangeEnd = document.Editor.TextLength;
+
+            if (settings.Scope == FindScope.Selection)
+            {
+                CaptureRange(document, active);
+                rangeStart = Math.Min(findState.RangeStart, rangeEnd);
+                rangeEnd = Math.Min(rangeStart + findState.RangeLength, rangeEnd);
+            }
+
+            int selectionStart = document.Editor.SelectionStart;
+            int selectionLength = document.Editor.SelectionLength;
+            bool onLast = findState.HasMatch
+                && findState.Document == active
+                && selectionStart == findState.Match.Start
+                && selectionLength == findState.Match.Length;
+
+            int start;
+            if (onLast)
+            {
+                start = settings.Backwards
+                    ? findState.Match.Start
+                    : findState.Match.Start + findState.Match.Length;
+            }
+            else
+            {
+                start = settings.Backwards
+                    ? selectionStart
+                    : selectionStart + selectionLength;
+            }
+
+            start = Math.Max(rangeStart, Math.Min(start, rangeEnd));
+            string text = document.Editor.Text;
+            bool wrapped = false;
+            FindMatch match = null;
+            bool found;
+
+            if (!settings.Backwards)
+            {
+                found = FindEngine.TryFind(text, start, rangeEnd, settings, false, out match);
+                if (!found && settings.WrapAround && start > rangeStart)
+                {
+                    found = FindEngine.TryFind(text, rangeStart, start, settings, false, out match);
+                    wrapped = found;
+                }
+            }
+            else
+            {
+                found = FindEngine.TryFind(text, rangeStart, start, settings, true, out match);
+                if (!found && settings.WrapAround && start < rangeEnd)
+                {
+                    found = FindEngine.TryFind(text, start, rangeEnd, settings, true, out match);
+                    wrapped = found;
+                }
+            }
+
+            if (!found && settings.Scope == FindScope.AllScripts)
+            {
+                ScriptDocument other = FindInOtherDocuments(settings, active, out match);
+                if (other != null)
+                {
+                    document = other;
+                    active = DocumentIndex(document);
+                    found = true;
+                    wrapped = true;
+                }
+            }
+
+            if (!found)
+            {
+                findState.HasMatch = false;
+                findState.Match = null;
+                return "No matches.";
+            }
+
+            document.Editor.Select(match.Start, match.Length);
+            document.Editor.ScrollToCaret();
+            if (tabs.SelectedTab != document.Page)
+            {
+                tabs.SelectedTab = document.Page;
+            }
+
+            findState.HasMatch = true;
+            findState.Match = match;
+            findState.Document = active;
+
+            int total = CountMatches(settings);
+            string prefix = wrapped ? "Wrapped. " : string.Empty;
+            return prefix + (total == 1 ? "1 match." : total + " matches.");
+        }
+
+        /// <summary>Replaces the current match and moves to the next one.</summary>
+        public string ReplaceCurrent(FindSettings settings)
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return "No script.";
+            }
+
+            if (IsReadOnly(document))
+            {
+                return "A running script can't be changed.";
+            }
+
+            if (!FindEngine.Validate(settings, out string error))
+            {
+                return error;
+            }
+
+            if (string.IsNullOrEmpty(settings.FindText))
+            {
+                return "Enter something to find.";
+            }
+
+            int active = DocumentIndex(document);
+            bool onLast = findState.HasMatch
+                && findState.Document == active
+                && findState.SettingsKey == SettingsKey(settings)
+                && document.Editor.SelectionStart == findState.Match.Start
+                && document.Editor.SelectionLength == findState.Match.Length;
+
+            if (!onLast)
+            {
+                string found = FindNext(settings);
+                if (!findState.HasMatch)
+                {
+                    return found;
+                }
+
+                document = ActiveDocument;
+                if (document == null)
+                {
+                    return "No script.";
+                }
+
+                active = DocumentIndex(document);
+            }
+
+            FindMatch match = findState.Match;
+            string replacement = FindEngine.ReplacementFor(settings, match);
+            int start = match.Start;
+
+            document.Editor.Select(start, match.Length);
+            document.Editor.SelectedText = replacement;
+            findState.HasMatch = false;
+            findState.Match = null;
+            findState.Document = active;
+            document.Editor.Select(start + replacement.Length, 0);
+
+            return "Replaced. " + FindNext(settings);
+        }
+
+        /// <summary>Replaces every match in the current script or selection.</summary>
+        public string ReplaceAll(FindSettings settings)
+        {
+            ScriptDocument document = ActiveDocument;
+            if (document == null)
+            {
+                return "No script.";
+            }
+
+            if (IsReadOnly(document))
+            {
+                return "A running script can't be changed.";
+            }
+
+            if (!FindEngine.Validate(settings, out string error))
+            {
+                return error;
+            }
+
+            if (string.IsNullOrEmpty(settings.FindText))
+            {
+                return "Enter something to find.";
+            }
+
+            int from = 0;
+            int to = document.Editor.TextLength;
+            if (settings.Scope == FindScope.Selection)
+            {
+                int activeIndex = DocumentIndex(document);
+                CaptureRange(document, activeIndex);
+                from = Math.Max(0, Math.Min(findState.RangeStart, to));
+                to = Math.Max(from, Math.Min(from + findState.RangeLength, to));
+            }
+
+            int caret = document.Editor.SelectionStart;
+            string replaced = FindEngine.ReplaceAll(
+                document.Editor.Text, from, to, settings, out int count);
+
+            if (count > 0)
+            {
+                document.Editor.Text = replaced;
+                document.Editor.Select(Math.Min(caret, replaced.Length), 0);
+                document.Editor.ScrollToCaret();
+            }
+
+            findState.HasMatch = false;
+            findState.Match = null;
+            findState.Document = -1;
+
+            return count == 0
+                ? "No matches."
+                : "Replaced " + count + (count == 1 ? " match." : " matches.");
+        }
+
+        private ScriptDocument FindInOtherDocuments(
+            FindSettings settings, int active, out FindMatch match)
+        {
+            match = null;
+            int count = tabs.TabPages.Count;
+            for (int step = 1; step < count; step++)
+            {
+                int index = settings.Backwards
+                    ? (active - step + count) % count
+                    : (active + step) % count;
+
+                ScriptDocument document = DocumentAt(index);
+                if (document == null)
+                {
+                    continue;
+                }
+
+                string text = document.Editor.Text;
+                if (FindEngine.TryFind(
+                    text, 0, text.Length, settings, settings.Backwards, out match))
+                {
+                    return document;
+                }
+            }
+
+            return null;
+        }
+
+        private int CountMatches(FindSettings settings)
+        {
+            if (settings.Scope == FindScope.AllScripts)
+            {
+                int total = 0;
+                for (int i = 0; i < tabs.TabPages.Count; i++)
+                {
+                    ScriptDocument document = DocumentAt(i);
+                    if (document != null)
+                    {
+                        total += FindEngine.Count(
+                            document.Editor.Text, 0, document.Editor.TextLength, settings);
+                    }
+                }
+
+                return total;
+            }
+
+            ScriptDocument active = ActiveDocument;
+            if (active == null)
+            {
+                return 0;
+            }
+
+            int from = 0;
+            int to = active.Editor.TextLength;
+            if (settings.Scope == FindScope.Selection)
+            {
+                CaptureRange(active, DocumentIndex(active));
+                from = Math.Max(0, Math.Min(findState.RangeStart, to));
+                to = Math.Max(from, Math.Min(from + findState.RangeLength, to));
+            }
+
+            return FindEngine.Count(active.Editor.Text, from, to, settings);
+        }
+
+        private void CaptureRange(ScriptDocument document, int index)
+        {
+            bool onLast = findState.HasMatch
+                && findState.Document == index
+                && document.Editor.SelectionStart == findState.Match.Start
+                && document.Editor.SelectionLength == findState.Match.Length;
+
+            if (!onLast && document.Editor.SelectionLength > 0)
+            {
+                findState.RangeStart = document.Editor.SelectionStart;
+                findState.RangeLength = document.Editor.SelectionLength;
+                findState.Document = index;
+            }
+            else if (findState.RangeLength == 0 || findState.Document != index)
+            {
+                findState.RangeStart = 0;
+                findState.RangeLength = document.Editor.TextLength;
+                findState.Document = index;
+            }
+        }
+
+        private static bool IsReadOnly(ScriptDocument document)
+        {
+            return document.Executor != null && document.Executor.State != Executor.StopState;
+        }
+
+        private static bool IsFindWordChar(char value)
+        {
+            return char.IsLetterOrDigit(value)
+                || value == '_'
+                || value == '~'
+                || value == '#'
+                || value == '%'
+                || value == '!'
+                || value == '*';
+        }
+
+        private int DocumentIndex(ScriptDocument document)
+        {
+            for (int i = 0; i < tabs.TabPages.Count; i++)
+            {
+                if (tabs.TabPages[i].Tag == document)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private ScriptDocument DocumentAt(int index)
+        {
+            return index >= 0 && index < tabs.TabPages.Count
+                ? tabs.TabPages[index].Tag as ScriptDocument
+                : null;
+        }
+
+        private static string SettingsKey(FindSettings settings)
+        {
+            return settings.FindText
+                + (char)1 + settings.MatchCase
+                + (char)1 + settings.WholeWord
+                + (char)1 + settings.RegularExpression
+                + (char)1 + (int)settings.Scope;
+        }
+
+        private static FindSettings CloneSettings(FindSettings settings)
+        {
+            return new FindSettings
+            {
+                FindText = settings.FindText,
+                ReplaceText = settings.ReplaceText,
+                MatchCase = settings.MatchCase,
+                WholeWord = settings.WholeWord,
+                RegularExpression = settings.RegularExpression,
+                WrapAround = settings.WrapAround,
+                Backwards = settings.Backwards,
+                Scope = settings.Scope,
+            };
         }
 
         private void OpenFile()

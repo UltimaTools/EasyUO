@@ -274,7 +274,8 @@ and the functional 1.6 controls/commands are ported behind `IMenuEngine`. Eighte
 probes replay green; the `duplicates` click probe and the geometry/pixel replay are the remaining
 MENU work. The executor runs scripts on its worker thread, and `EasyUO.exe` now has a
 script-tab editor with Run/Pause/Stop/Step, open/save, a live variable view and the EasyUO syntax
-highlighter. The Pascal main window's find dialog, completion and settings are still to come. The MENU Designer
+highlighter and Find/Replace window. The Pascal main window's completion and settings are still
+to come. The MENU Designer
 now opens/saves scripts and previews them through the real 1.6 engine; its canvas and inspector
 are still to come. The Updater has its real scan window. The live-client side of the new group is
 verified by the engine tests, not yet end to end through a fake client. SQL was ported before the interpreter because `Clear` calls `Sql.Close`
