@@ -445,7 +445,9 @@ namespace EasyUO.Menu
             {
                 if (line.Count >= 5 && line[3].CardValid && line[4].CardValid)
                 {
-                    form.ClientSize = new Size((int)line[3].Int, (int)line[4].Int);
+                    form.ClientSize = new Size(
+                        Math.Max(MinimumClientWidth, (int)line[3].Int),
+                        Math.Max(MinimumClientHeight, (int)line[4].Int));
                     clientSizes[form] = form.ClientSize;
                 }
             }
@@ -753,6 +755,16 @@ namespace EasyUO.Menu
         ////////////////////////////////////////////////////////////////////////////////
         // Creation and registry.
 
+        /// <summary>
+        /// The smallest client size 1.6 keeps: Windows' track minimum less its frame. The
+        /// reference build (96 dpi, its single-border frame) made these 130x20, which is also
+        /// what the golden recording shows; the constants keep the port machine-independent.
+        /// </summary>
+        private const int MinimumClientWidth = 130;
+
+        /// <summary>The smallest client height, 130x20's height.</summary>
+        private const int MinimumClientHeight = 20;
+
         private void FormCreate(string name, int x, int y, int width, int height, string caption)
         {
             MenuForm form = new MenuForm();
@@ -761,11 +773,11 @@ namespace EasyUO.Menu
             form.Left = x;
             form.Top = y;
 
-            // 1.6's form minimum is 130x33 client pixels; a tiny or negative size clamps up
-            // before the 10-pixel frame allowance is added.
+            // A tiny or negative size clamps up to 1.6's minimum client size before the
+            // 10-pixel frame allowance is added.
             form.ClientSize = new Size(
-                Math.Max(130, Math.Max(0, width) + 10),
-                Math.Max(33, Math.Max(0, height) + 10));
+                Math.Max(MinimumClientWidth, Math.Max(0, width) + 10),
+                Math.Max(MinimumClientHeight, Math.Max(0, height) + 10));
             clientSizes[form] = form.ClientSize;
             form.Text = caption;
             form.FormClosing += delegate(object sender, FormClosingEventArgs e)
@@ -1448,9 +1460,11 @@ namespace EasyUO.Menu
         {
             get
             {
-                for (int i = 0; i < items.Count; i++)
+                // Every form made here, registered or not: a duplicate form still exists on
+                // screen, as 1.6's Created list kept it.
+                for (int i = 0; i < created.Count; i++)
                 {
-                    if (items[i].Control is MenuForm form)
+                    if (created[i] is MenuForm form)
                     {
                         yield return form;
                     }
