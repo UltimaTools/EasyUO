@@ -1,3 +1,6 @@
+// Copyright (c) 2026 credzba.
+// This file is part of NeoEzUO. See LICENSE and THIRD-PARTY-NOTICES.md.
+
 namespace EasyUO.Engine.Client
 {
     /// <summary>One skill of the client's skill array: its four-letter name and code.</summary>

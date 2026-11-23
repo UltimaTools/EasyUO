@@ -1,3 +1,6 @@
+// Copyright (c) 2026 credzba.
+// This file is part of NeoEzUO. See LICENSE and THIRD-PARTY-NOTICES.md.
+
 using System.Collections.Generic;
 using EasyUO.App.Settings;
 using NUnit.Framework;

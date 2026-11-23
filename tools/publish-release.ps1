@@ -1,3 +1,6 @@
+# Copyright (c) 2026 credzba.
+# This file is part of NeoEzUO. See LICENSE and THIRD-PARTY-NOTICES.md.
+
 # Builds the NeoEzUO release package:
 #
 #   artifacts/NeoEzUO-<version>-win64/        unzipped, ready to run

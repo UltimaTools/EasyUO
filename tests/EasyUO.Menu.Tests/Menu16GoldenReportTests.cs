@@ -1,3 +1,6 @@
+// Copyright (c) 2026 credzba.
+// This file is part of NeoEzUO. See LICENSE and THIRD-PARTY-NOTICES.md.
+
 using NUnit.Framework;
 
 namespace EasyUO.Menu.Tests

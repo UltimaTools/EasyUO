@@ -1,3 +1,6 @@
+# Copyright (c) 2026 credzba.
+# This file is part of NeoEzUO. See LICENSE and THIRD-PARTY-NOTICES.md.
+
 # Loads the built uo.dll the way an external caller does and exercises the ABI:
 # Version/Open/Close, Query, Execute, every value type on the stack, the marker, and the
 # string pointer/count forms. Run after publishing the NativeAOT library, e.g.:
