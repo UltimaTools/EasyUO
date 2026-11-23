@@ -2,7 +2,8 @@ name: Publish to R2
 
 # Builds the release zip from a v* tag and uploads it to Cloudflare R2 through
 # the S3-compatible API. Bucket and key prefix are set in the job env below.
-# At most three version directories are kept; latest/ is never pruned wholesale.
+# At most three version directories are kept. A tiny latest.json points the
+# download page at the current release, so no duplicate latest/ zip is needed.
 #
 # Required repository secrets:
 #   R2_ACCOUNT_ID         Cloudflare account id, used to build the S3 endpoint
@@ -119,47 +120,53 @@ jobs:
           }
 
           $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $prefix = "$env:R2_PREFIX/$env:VERSION"
+          $target = "s3://$bucket/$prefix"
 
-          foreach ($prefix in @("$env:R2_PREFIX/$env:VERSION", "$env:R2_PREFIX/latest")) {
-            $zipArgs = @(
-              's3', 'cp', $zip, "s3://$bucket/$prefix/$name.zip",
-              '--endpoint-url', $endpoint,
-              '--region', 'auto',
-              '--no-progress',
-              '--content-type', 'application/zip',
-              '--metadata', "sha256=$zipHash"
-            )
-            Invoke-Aws $zipArgs
+          $zipArgs = @(
+            's3', 'cp', $zip, "$target/$name.zip",
+            '--endpoint-url', $endpoint,
+            '--region', 'auto',
+            '--no-progress',
+            '--content-type', 'application/zip',
+            '--metadata', "sha256=$zipHash"
+          )
+          Invoke-Aws $zipArgs
 
-            $sumArgs = @(
-              's3', 'cp', $sum, "s3://$bucket/$prefix/$name.zip.sha256",
-              '--endpoint-url', $endpoint,
-              '--region', 'auto',
-              '--no-progress',
-              '--content-type', 'text/plain'
-            )
-            Invoke-Aws $sumArgs
+          $sumArgs = @(
+            's3', 'cp', $sum, "$target/$name.zip.sha256",
+            '--endpoint-url', $endpoint,
+            '--region', 'auto',
+            '--no-progress',
+            '--content-type', 'text/plain'
+          )
+          Invoke-Aws $sumArgs
 
-            Write-Host "Uploaded $prefix/$name.zip"
+          # The download page reads this one small object instead of carrying a
+          # second copy of every zip under a latest/ alias.
+          $manifest = [ordered]@{
+            version = $env:VERSION
+            tag = $env:TAG
+            filename = "$name.zip"
+            sha256 = $zipHash
+            size = (Get-Item -LiteralPath $zip).Length
+            publishedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
           }
+          $manifestFile = Join-Path 'artifacts' 'neoezuo-latest.json'
+          Set-Content -LiteralPath $manifestFile -Value ($manifest | ConvertTo-Json) -Encoding ascii
 
-          # latest/ is an alias, not an archive: drop anything from an older release.
-          $latestPrefix = "$env:R2_PREFIX/latest/"
-          $json = & aws s3api list-objects-v2 --bucket $bucket --prefix $latestPrefix `
-              --endpoint-url $endpoint --region auto
-          if ($LASTEXITCODE -ne 0) {
-            throw "publish-r2: listing $latestPrefix failed"
-          }
-          $latest = $json | ConvertFrom-Json
-          $wanted = @("$latestPrefix$name.zip", "$latestPrefix$name.zip.sha256")
-          foreach ($object in @($latest.Contents)) {
-            if ($wanted -contains $object.Key) { continue }
-            Write-Host "Removing stale alias object $($object.Key)"
-            & aws s3 rm "s3://$bucket/$($object.Key)" --endpoint-url $endpoint --region auto
-            if ($LASTEXITCODE -ne 0) {
-              throw "publish-r2: failed to remove $($object.Key)"
-            }
-          }
+          $manifestArgs = @(
+            's3', 'cp', $manifestFile, "s3://$bucket/$env:R2_PREFIX/latest.json",
+            '--endpoint-url', $endpoint,
+            '--region', 'auto',
+            '--no-progress',
+            '--content-type', 'application/json',
+            '--cache-control', 'no-cache'
+          )
+          Invoke-Aws $manifestArgs
+
+          Write-Host "Uploaded $prefix/$name.zip"
+          Write-Host "Uploaded $env:R2_PREFIX/latest.json"
 
       - name: Verify the versioned upload
         shell: pwsh
@@ -190,6 +197,18 @@ jobs:
           }
 
           Write-Host "Verified $key ($localLength bytes, sha256=$localHash)"
+
+          $manifestKey = "$env:R2_PREFIX/latest.json"
+          $json = & aws s3 cp "s3://$env:R2_BUCKET/$manifestKey" - `
+              --endpoint-url $endpoint --region auto
+          if ($LASTEXITCODE -ne 0) {
+            throw "publish-r2: could not read $manifestKey"
+          }
+          $manifest = $json | ConvertFrom-Json
+          if ($manifest.version -ne $env:VERSION -or $manifest.sha256 -ne $localHash) {
+            throw 'publish-r2: latest.json does not point at the uploaded zip'
+          }
+          Write-Host "Verified $manifestKey (v$($manifest.version))"
 
       - name: Keep the three newest versions
         shell: pwsh
@@ -255,7 +274,7 @@ jobs:
 
           $kept = @($keep.Version) | Sort-Object
           Write-Host "Kept versions: $($kept -join ', ')"
-          Write-Host "Kept alias: $env:R2_PREFIX/latest/"
+          Write-Host "Manifest:   $env:R2_PREFIX/latest.json"
 
       - name: Print download links
         shell: pwsh
@@ -267,5 +286,5 @@ jobs:
           $base = $env:R2_PUBLIC_BASE_URL.TrimEnd('/')
           $name = "NeoEzUO-$env:VERSION-win64"
           Write-Host "Versioned: $base/$env:R2_PREFIX/$env:VERSION/$name.zip"
-          Write-Host "Latest:    $base/$env:R2_PREFIX/latest/$name.zip"
-          Write-Host "Checksum:  $base/$env:R2_PREFIX/latest/$name.zip.sha256"
+          Write-Host "Checksum:  $base/$env:R2_PREFIX/$env:VERSION/$name.zip.sha256"
+          Write-Host "Manifest:  $base/$env:R2_PREFIX/latest.json"

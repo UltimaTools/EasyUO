@@ -96,9 +96,10 @@ The packaging script writes a self-contained `NeoEzUO-<version>-win64` folder,
 a zip, and SHA-256 checksums under `artifacts/`. Pushing a `v*` tag runs two
 workflows: `.github/workflows/release.yml` attaches the zip and its checksum to
 the GitHub release, and `.github/workflows/publish-r2.yml` uploads them to the
-`neouo-releases` bucket under `NeoEzUO/<version>/` and `NeoEzUO/latest/`. The R2
-workflow keeps the three newest version directories; `latest/` is never pruned
-wholesale.
+`neouo-releases` bucket under `NeoEzUO/<version>/`. The R2 workflow keeps the
+three newest version directories and writes a small `NeoEzUO/latest.json`
+manifest pointing at the current one, so the download page needs no duplicate
+`latest/` copy of the zip.
 
 The R2 workflow needs repository secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
 `R2_SECRET_ACCESS_KEY` — the same three the NeoUO repo uses. The token needs read,
