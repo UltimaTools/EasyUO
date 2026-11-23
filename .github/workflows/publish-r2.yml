@@ -1,0 +1,271 @@
+name: Publish to R2
+
+# Builds the release zip from a v* tag and uploads it to Cloudflare R2 through
+# the S3-compatible API. Bucket and key prefix are set in the job env below.
+# At most three version directories are kept; latest/ is never pruned wholesale.
+#
+# Required repository secrets:
+#   R2_ACCOUNT_ID         Cloudflare account id, used to build the S3 endpoint
+#   R2_ACCESS_KEY_ID      R2 API token id, scoped to the bucket
+#   R2_SECRET_ACCESS_KEY  that token's secret
+# Optional:
+#   R2_PUBLIC_BASE_URL    public bucket domain, used only to print download links
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to publish (e.g. v0.1.0)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: windows-latest
+
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_EC2_METADATA_DISABLED: "true"
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: neouo-releases
+      R2_PREFIX: NeoEzUO
+      R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+
+    steps:
+      - name: Check out the tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$') {
+            throw "publish-r2: '$env:TAG' is not a version tag"
+          }
+          "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+
+      - name: Check R2 configuration
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "publish-r2: missing repository secret $name"
+            }
+          }
+
+          aws --version
+          if ($LASTEXITCODE -ne 0) {
+            throw 'publish-r2: the AWS CLI is not available on this runner'
+          }
+
+          $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
+          aws s3api head-bucket --bucket $env:R2_BUCKET --endpoint-url $endpoint --region auto
+          if ($LASTEXITCODE -ne 0) {
+            throw 'publish-r2: cannot reach the R2 bucket with these credentials'
+          }
+
+      - name: Test and package
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./tools/publish-release.ps1 -Version $env:VERSION
+
+      - name: Upload to R2
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          function Invoke-Aws {
+            param([string[]] $Arguments)
+            & aws @Arguments
+            if ($LASTEXITCODE -ne 0) {
+              throw "publish-r2: aws $($Arguments[0]) $($Arguments[1]) failed ($LASTEXITCODE)"
+            }
+          }
+
+          $name = "NeoEzUO-$env:VERSION-win64"
+          $zip = Join-Path 'artifacts' "$name.zip"
+          $sum = "$zip.sha256"
+          $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
+          $bucket = $env:R2_BUCKET
+
+          foreach ($file in @($zip, $sum)) {
+            if (-not (Test-Path -LiteralPath $file)) {
+              throw "publish-r2: $file was not produced"
+            }
+          }
+
+          $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          foreach ($prefix in @("$env:R2_PREFIX/$env:VERSION", "$env:R2_PREFIX/latest")) {
+            $zipArgs = @(
+              's3', 'cp', $zip, "s3://$bucket/$prefix/$name.zip",
+              '--endpoint-url', $endpoint,
+              '--region', 'auto',
+              '--no-progress',
+              '--content-type', 'application/zip',
+              '--metadata', "sha256=$zipHash"
+            )
+            Invoke-Aws $zipArgs
+
+            $sumArgs = @(
+              's3', 'cp', $sum, "s3://$bucket/$prefix/$name.zip.sha256",
+              '--endpoint-url', $endpoint,
+              '--region', 'auto',
+              '--no-progress',
+              '--content-type', 'text/plain'
+            )
+            Invoke-Aws $sumArgs
+
+            Write-Host "Uploaded $prefix/$name.zip"
+          }
+
+          # latest/ is an alias, not an archive: drop anything from an older release.
+          $latestPrefix = "$env:R2_PREFIX/latest/"
+          $json = & aws s3api list-objects-v2 --bucket $bucket --prefix $latestPrefix `
+              --endpoint-url $endpoint --region auto
+          if ($LASTEXITCODE -ne 0) {
+            throw "publish-r2: listing $latestPrefix failed"
+          }
+          $latest = $json | ConvertFrom-Json
+          $wanted = @("$latestPrefix$name.zip", "$latestPrefix$name.zip.sha256")
+          foreach ($object in @($latest.Contents)) {
+            if ($wanted -contains $object.Key) { continue }
+            Write-Host "Removing stale alias object $($object.Key)"
+            & aws s3 rm "s3://$bucket/$($object.Key)" --endpoint-url $endpoint --region auto
+            if ($LASTEXITCODE -ne 0) {
+              throw "publish-r2: failed to remove $($object.Key)"
+            }
+          }
+
+      - name: Verify the versioned upload
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $name = "NeoEzUO-$env:VERSION-win64"
+          $zip = Join-Path 'artifacts' "$name.zip"
+          $key = "$env:R2_PREFIX/$env:VERSION/$name.zip"
+          $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
+
+          $json = & aws s3api head-object --bucket $env:R2_BUCKET --key $key `
+              --endpoint-url $endpoint --region auto
+          if ($LASTEXITCODE -ne 0) {
+            throw "publish-r2: head-object failed for $key"
+          }
+          $remote = $json | ConvertFrom-Json
+
+          $localLength = (Get-Item -LiteralPath $zip).Length
+          if ($remote.ContentLength -ne $localLength) {
+            throw "publish-r2: uploaded size $($remote.ContentLength) != local $localLength"
+          }
+
+          $localHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($remote.Metadata.sha256 -ne $localHash) {
+            throw 'publish-r2: uploaded SHA-256 metadata does not match the local zip'
+          }
+
+          Write-Host "Verified $key ($localLength bytes, sha256=$localHash)"
+
+      - name: Keep the three newest versions
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $current = $env:VERSION
+          $endpoint = "https://$($env:R2_ACCOUNT_ID).r2.cloudflarestorage.com"
+          $bucket = $env:R2_BUCKET
+
+          function Get-VersionKey {
+            param([string] $Version)
+            $match = [regex]::Match($Version, '^(\d+)\.(\d+)\.(\d+)(.*)$')
+            if (-not $match.Success) { return $null }
+
+            $core = @($match.Groups[1].Value, $match.Groups[2].Value, $match.Groups[3].Value) |
+                ForEach-Object { $_.PadLeft(10, '0') }
+            $suffix = $match.Groups[4].Value
+            if ($suffix) {
+                return (($core -join '.') + '.0' + $suffix)
+            }
+            return (($core -join '.') + '.9')
+          }
+
+          $json = & aws s3api list-objects-v2 --bucket $bucket --prefix "$env:R2_PREFIX/" `
+              --delimiter '/' --endpoint-url $endpoint --region auto
+          if ($LASTEXITCODE -ne 0) {
+            throw "publish-r2: listing $env:R2_PREFIX/ failed"
+          }
+          $listing = $json | ConvertFrom-Json
+
+          $prefixPattern = '^' + [regex]::Escape($env:R2_PREFIX) + '/([^/]+)/$'
+          $versions = @(
+            foreach ($item in @($listing.CommonPrefixes)) {
+              $match = [regex]::Match($item.Prefix, $prefixPattern)
+              if (-not $match.Success) { continue }
+
+              $version = $match.Groups[1].Value
+              $sortKey = Get-VersionKey $version
+              if ($sortKey) {
+                [pscustomobject]@{ Version = $version; SortKey = $sortKey }
+              }
+            }
+          )
+
+          $sorted = @($versions | Sort-Object SortKey -Descending)
+          $keep = @($sorted | Select-Object -First 3)
+          if ($keep.Version -notcontains $current) {
+            $keep = @([pscustomobject]@{ Version = $current }) + @($keep | Select-Object -First 2)
+          }
+
+          foreach ($old in $sorted) {
+            if ($keep.Version -contains $old.Version) { continue }
+
+            Write-Host "Pruning old version $env:R2_PREFIX/$($old.Version)/"
+            & aws s3 rm "s3://$bucket/$env:R2_PREFIX/$($old.Version)/" --recursive `
+                --endpoint-url $endpoint --region auto
+            if ($LASTEXITCODE -ne 0) {
+              throw "publish-r2: failed to prune $env:R2_PREFIX/$($old.Version)/"
+            }
+          }
+
+          $kept = @($keep.Version) | Sort-Object
+          Write-Host "Kept versions: $($kept -join ', ')"
+          Write-Host "Kept alias: $env:R2_PREFIX/latest/"
+
+      - name: Print download links
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:R2_PUBLIC_BASE_URL)) { return }
+
+          $base = $env:R2_PUBLIC_BASE_URL.TrimEnd('/')
+          $name = "NeoEzUO-$env:VERSION-win64"
+          Write-Host "Versioned: $base/$env:R2_PREFIX/$env:VERSION/$name.zip"
+          Write-Host "Latest:    $base/$env:R2_PREFIX/latest/$name.zip"
+          Write-Host "Checksum:  $base/$env:R2_PREFIX/latest/$name.zip.sha256"

@@ -93,9 +93,17 @@ powershell -ExecutionPolicy Bypass -File tools/publish-release.ps1 -Version 0.1.
 ```
 
 The packaging script writes a self-contained `NeoEzUO-<version>-win64` folder,
-a zip, and SHA-256 checksums under `artifacts/`. Pushing a `v*` tag runs
-`.github/workflows/release.yml`, which tests, builds and attaches the zip and its
-checksum to the GitHub release.
+a zip, and SHA-256 checksums under `artifacts/`. Pushing a `v*` tag runs two
+workflows: `.github/workflows/release.yml` attaches the zip and its checksum to
+the GitHub release, and `.github/workflows/publish-r2.yml` uploads them to the
+`neouo-releases` bucket under `NeoEzUO/<version>/` and `NeoEzUO/latest/`. The R2
+workflow keeps the three newest version directories; `latest/` is never pruned
+wholesale.
+
+The R2 workflow needs repository secrets `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
+`R2_SECRET_ACCESS_KEY` — the same three the NeoUO repo uses. The token needs read,
+write and delete permission on the bucket. `R2_PUBLIC_BASE_URL` is optional and
+only controls the download links the workflow prints.
 
 ## What is compatible
 
