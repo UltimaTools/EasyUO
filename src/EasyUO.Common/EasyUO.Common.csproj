@@ -13,4 +13,16 @@
     No dependency on any other EasyUO project.
   -->
 
+  <!--
+    ReforgedVersion.cs is written by Directory.Build.targets during the build, after
+    the SDK has expanded its **/*.cs glob. On a clean checkout the file does not exist
+    yet, so it has to be added explicitly; otherwise EasyUO.Common compiles without
+    the version constant and every consumer fails with CS0103. Remove first because
+    on a development machine the generated file is already in the glob.
+  -->
+  <ItemGroup>
+    <Compile Remove="ReforgedVersion.cs" />
+    <Compile Include="ReforgedVersion.cs" />
+  </ItemGroup>
+
 </Project>
