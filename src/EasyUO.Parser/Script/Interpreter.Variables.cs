@@ -49,6 +49,7 @@ namespace EasyUO.Parser.Script
             "MountID", "MountType", "FindLayer",
             "WaitRes",
             "JFound",
+            "NeoEzVer",
         };
 
         private static readonly string[] ReadWriteNames =
@@ -252,6 +253,11 @@ namespace EasyUO.Parser.Script
 
                     case 129:
                         result = jFound;
+                        break;
+
+                    case 130:
+                        // ReforgedVer kept for old scripts; NeoEzVer is the new name.
+                        result = ReforgedVersion.Value;
                         break;
 
                     case 500:

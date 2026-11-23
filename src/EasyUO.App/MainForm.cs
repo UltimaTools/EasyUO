@@ -67,7 +67,7 @@ namespace EasyUO.App
 
         public MainForm()
         {
-            Text = "EasyUO Reforged " + ReforgedVersion.Value;
+            Text = "NeoEzUO " + ReforgedVersion.Value;
             Width = 1000;
             Height = 700;
             StartPosition = FormStartPosition.CenterScreen;
@@ -192,12 +192,25 @@ namespace EasyUO.App
             tools.DropDownItems.Add(dontMoveCursor);
 
             ToolStripMenuItem help = new ToolStripMenuItem("&Help");
+            help.DropDownItems.Add("&Read me", null, delegate { OpenDocument("README.md"); });
+            help.DropDownItems.Add(
+                "&Porting notes", null, delegate { OpenDocument("PORTING.md"); });
+            help.DropDownItems.Add(
+                "MENU &Designer", null, delegate { OpenDocument("docs/menu-designer.md"); });
+            help.DropDownItems.Add(new ToolStripSeparator());
             help.DropDownItems.Add("&About", null, delegate
             {
                 MessageBox.Show(
                     this,
-                    "EasyUO Reforged\n\nA C# port of EasyUO.\n\nSee PORTING.md for the parity notes.",
-                    "About EasyUO",
+                    "NeoEzUO " + ReforgedVersion.Value
+                    + "\n\nEasyUO-compatible scripting for Ultima Online."
+                    + "\n\nBased on EasyUO by Cheffe (2000-2015). This is an independent"
+                    + " project and is not endorsed by the original author."
+                    + "\n\nWith thanks to Cheffe and the EasyUO community, the EasyUO"
+                    + " Reforged Pascal contributors, ClassicUO (pathfinder rules), and"
+                    + " Roland Hahn / Lazarus (general-purpose icons, CC0)."
+                    + "\n\nSee PORTING.md for the parity notes.",
+                    "About NeoEzUO",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             });
@@ -1261,7 +1274,7 @@ namespace EasyUO.App
             if (count == 0)
             {
                 statusText.Text = clientPicker.DeniedCnt > 0
-                    ? "A UO client is running elevated; run EasyUO as administrator."
+                    ? "A UO client is running elevated; run NeoEzUO as administrator."
                     : "No UO client found (waiting for a window class 'Ultima Online').";
             }
             else
@@ -1518,6 +1531,38 @@ namespace EasyUO.App
             settings.Dispose();
             clientPicker.Dispose();
             base.OnFormClosed(e);
+        }
+
+        /// <summary>
+        /// Opens a documentation file shipped beside the executable. If the file is not there
+        /// (running from a source tree), opens the project page instead.
+        /// </summary>
+        private void OpenDocument(string name)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, name);
+
+            if (!File.Exists(path))
+            {
+                path = "https://github.com/UltimaTools/EasyUO";
+            }
+
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = path,
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(
+                    this,
+                    "Could not open " + name + ".",
+                    "NeoEzUO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
         }
 
         private sealed class ScriptDocument : IDisposable

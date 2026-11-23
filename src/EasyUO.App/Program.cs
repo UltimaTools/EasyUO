@@ -4,10 +4,9 @@ using System.Windows.Forms;
 namespace EasyUO.App
 {
     /// <summary>
-    /// Entry point of EasyUO.exe.
+    /// Entry point of NeoEzUO.exe.
     ///
-    /// Starts the editor shell. The Pascal main window's syntax highlighter,
-    /// find dialog, completion and settings are still being ported.
+    /// Starts the editor shell.
     /// </summary>
     internal static class Program
     {

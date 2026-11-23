@@ -7,25 +7,27 @@ is for the parts that only a real Ultima Online client can exercise.
 
 ```powershell
 dotnet build EasyUO.sln -c Release
-powershell -ExecutionPolicy Bypass -File tools/publish-release.ps1
+powershell -ExecutionPolicy Bypass -File tools/publish-release.ps1 -Version 0.1.0
 ```
 
-The published folder is `artifacts/publish-live`:
+The published folder is `artifacts/NeoEzUO-<version>-win64`:
 
-- `EasyUO.exe`
-- `EUOMenuDesigner.exe`
-- `EUOUpdtr.exe`
+- `NeoEzUO.exe`
+- `NeoEzUOMenuDesigner.exe`
+- `NeoEzUOUpdtr.exe`
+- `uo.dll`
 
-`uo.dll` is not in that folder yet. The managed `EasyUO.UoDll` project is not a native library;
-the NativeAOT export surface is still to come, so an external caller cannot load it yet.
+The apps are self-contained; `uo.dll` is the NativeAOT library (the Pascal export names) and
+must stay next to the executables. A running 32-bit UO client is required. The app selects the
+first running client when a script starts.
 
-Both the .NET 10 x64 desktop runtime and a running 32-bit UO client are required. The app selects
-the first running client when a script starts.
+The current live client used for checks is `client.exe` 7.0.118.46; the earlier beta was
+`client_beta.exe` 7.0.119.0. Both attach; the status gump is found through the gump-list fallback.
 
-## EasyUO.exe
+## NeoEzUO.exe
 
 1. Start the UO client and log a character in.
-2. Start `EasyUO.exe`, open a script, press **Run**.
+2. Start `NeoEzUO.exe`, open a script, press **Run**.
 3. Confirm a plain script works: `SET`, `MSG`, `KEY`, item scans, journal reads.
 4. Check the variable list while it runs; `#CharPosX`/`#CharName`/`#FindID` should be live.
 5. Try a MENU 1.5 script and a MENU 1.6 script; check the window, buttons, edits, combos and
@@ -35,13 +37,13 @@ the first running client when a script starts.
 8. Press **Stop** during a `WAITFOR`, a `PATH WALK` and a SQL query; each should end promptly.
 9. Check **Pause**, **Step Into** and a breakpoint.
 
-## EUOMenuDesigner.exe
+## NeoEzUOMenuDesigner.exe
 
 1. Open a MENU script and press **Preview**.
 2. Confirm the 1.6 window and controls appear.
 3. **Close windows** should dispose them; opening another preview should start clean.
 
-## EUOUpdtr.exe
+## NeoEzUOUpdtr.exe
 
 1. Start a client.
 2. Paste scan strings in the left pane, press **Start**, and compare the addresses in the right pane

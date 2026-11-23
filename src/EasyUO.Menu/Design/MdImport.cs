@@ -131,7 +131,7 @@ namespace EasyUO.Menu.Design
             {
                 Note(
                     0, MdReportKind.Logic15,
-                    "In EasyUO Reforged this script runs under the MENU 1.5 logic. The designer"
+                    "In NeoEzUO this script runs under the MENU 1.5 logic. The designer"
                     + " reads it as 1.6, and a file it saves starts with \"menu reforge mode 1.6\".");
             }
 

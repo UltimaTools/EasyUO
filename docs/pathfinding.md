@@ -1,6 +1,6 @@
 # Pathfinding: design
 
-A design for long-distance pathfinding in EasyUO Reforged, written for discussion before and while it is
+A design for long-distance pathfinding in NeoEzUO (the C# port of EasyUO Reforged), written for discussion before and while it is
 built. It is a proposal: names and defaults may change. Built so far: phases 1 and 2 (see [Phases](#phases));
 the script reference is the [`path` command](https://ilpersi.github.io/EasyUOReforged/commands/path/).
 

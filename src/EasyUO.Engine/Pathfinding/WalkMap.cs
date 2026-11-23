@@ -24,7 +24,7 @@ namespace EasyUO.Engine.Pathfinding
     ///     current clients, 6144 on old ones); Ter Mur blocks 512 high.
     ///
     /// Land is turned into ClassicUO's PathObject form as ClassicUO does it (Pathfinder.cs
-    /// CreateItemList, Land.cs ApplyStretch; BSD-2-Clause, see NOTICE): its height is the average
+    /// CreateItemList, Land.cs ApplyStretch; BSD-2-Clause, see THIRD-PARTY-NOTICES.md): its height is the average
     /// of two opposite corners, and a textured land tile that isn't flat counts as "stretched".
     /// Whether a texture exists comes from texidx.mul, as in ClassicUO; without that file,
     /// texture 0 counts as none.

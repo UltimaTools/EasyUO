@@ -87,11 +87,12 @@ namespace EasyUO.App.Tests
         }
 
         [Test]
-        public void The_app_assembly_keeps_the_name_scripts_and_users_expect()
+        public void The_app_assembly_is_named_NeoEzUO()
         {
-            // EasyUO.exe is what users launch and what the installer replaces; the assembly
-            // name is what the updater and the settings paths key on.
-            Assert.That(EasyUO.TestSupport.AssemblyGraph.Load("EasyUO").GetName().Name, Is.EqualTo("EasyUO"));
+            // NeoEzUO.exe is what users launch, and its assembly carries the same name.
+            Assert.That(
+                EasyUO.TestSupport.AssemblyGraph.Load("NeoEzUO").GetName().Name,
+                Is.EqualTo("NeoEzUO"));
         }
     }
 }

@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>EasyUO</AssemblyName>
+    <AssemblyName>NeoEzUO</AssemblyName>
     <RootNamespace>EasyUO.App</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
@@ -15,8 +15,8 @@
   </ItemGroup>
 
   <!--
-    Port of the Pascal `easyuo/` GUI shell. Output: EasyUO.exe (the Pascal build
-    calls it EasyUOReforged.exe; the rename is deliberate for the new product).
+    Port of the Pascal `easyuo/` GUI shell. Output: NeoEzUO.exe. The project and
+    namespaces keep the EasyUO name internally; the product name is NeoEzUO.
   -->
 
 </Project>

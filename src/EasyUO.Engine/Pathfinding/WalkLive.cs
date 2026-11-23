@@ -41,7 +41,7 @@ namespace EasyUO.Engine.Pathfinding
     ///     <see cref="WalkRules.StaticPathObj"/>.
     ///   - A mobile is an obstacle 16 high where it stands, as in ClassicUO
     ///     Pathfinder.CreateItemList's mobile case (DEFAULT_CHARACTER_HEIGHT; BSD-2-Clause, see
-    ///     NOTICE), unless <see cref="IgnoreMobiles"/>. The character itself
+    ///     THIRD-PARTY-NOTICES.md), unless <see cref="IgnoreMobiles"/>. The character itself
     ///     (<see cref="SelfID"/>) never is.
     ///   - A door is left out when <see cref="OpenDoors"/> is set, since the walker opens it, and
     ///     its cell costs <see cref="DoorCost"/> more (<see cref="CellCost"/>), so a route goes

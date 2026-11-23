@@ -13,7 +13,7 @@ namespace EasyUO.MenuDesigner
 {
     /// <summary>
     /// The MENU Designer's main window (a port of the Pascal <c>mdmain.pas</c>;
-    /// docs/menu-designer.md, section 9), built entirely in code. Left: the palette and the
+    /// see docs/menu-designer.md), built entirely in code. Left: the palette and the
     /// structure tree. Centre: one tab per form, each a <see cref="MdCanvasView"/> hosting the
     /// form as <see cref="MdEngine"/> builds it. Right: the property inspector. Bottom: the
     /// script and the messages.
@@ -24,7 +24,8 @@ namespace EasyUO.MenuDesigner
     /// </summary>
     public sealed partial class DesignerForm : Form
     {
-        private const string SettingsKey = @"Software\EasyUO Reforged\MENU Designer";
+        private const string SettingsKey = @"Software\NeoEzUO\MENU Designer";
+        private const string LegacySettingsKey = @"Software\EasyUO Reforged\MENU Designer";
         private const int MaxUndo = 100;
 
         private static readonly string[] AlignIcons =
@@ -782,7 +783,7 @@ namespace EasyUO.MenuDesigner
                 name += " *";
             }
 
-            Text = name + " - EasyUO Reforged MENU Designer " + MdTypes.ReforgedVersion;
+            Text = name + " - NeoEzUO Menu Designer " + MdTypes.ReforgedVersion;
         }
 
         private void UpdateStatus()
@@ -841,7 +842,8 @@ namespace EasyUO.MenuDesigner
 
         private void LoadSettings()
         {
-            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(SettingsKey))
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(SettingsKey)
+                ?? Registry.CurrentUser.OpenSubKey(LegacySettingsKey))
             {
                 if (key == null)
                 {
@@ -899,22 +901,44 @@ namespace EasyUO.MenuDesigner
 
         private void ShowHelp()
         {
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            string path = Path.Combine(
+                AppContext.BaseDirectory, "docs", "menu-designer.md");
+
+            try
             {
-                FileName = "https://ilpersi.github.io/EasyUOReforged/designer/",
-                UseShellExecute = true,
-            });
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = File.Exists(path)
+                        ? path
+                        : "https://github.com/UltimaTools/EasyUO/blob/main/docs/menu-designer.md",
+                    UseShellExecute = true,
+                });
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(
+                    this,
+                    "Could not open the MENU Designer guide.",
+                    "NeoEzUO",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
         }
 
         private void ShowAbout()
         {
             MessageBox.Show(
                 this,
-                "EasyUO Reforged MENU Designer " + MdTypes.ReforgedVersion + "\r\n\r\n"
+                "NeoEzUO Menu Designer " + MdTypes.ReforgedVersion + "\r\n\r\n"
                 + "Lays out EasyUO MENU windows for the EasyUO 1.6 MENU logic and reads them"
-                + " back from scripts.\r\n"
-                + "https://github.com/ilpersi/EasyUOReforged",
-                "About",
+                + " back from scripts.\r\n\r\n"
+                + "Based on EasyUO by Cheffe (2000-2015). This is an independent project and"
+                + " is not endorsed by the original author.\r\n\r\n"
+                + "With thanks to Cheffe and the EasyUO community, the EasyUO Reforged Pascal"
+                + " contributors, ClassicUO (pathfinder rules), and Roland Hahn / Lazarus"
+                + " (general-purpose icons, CC0).\r\n\r\n"
+                + "https://github.com/UltimaTools/EasyUO",
+                "About NeoEzUO",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
         }

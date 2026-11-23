@@ -1,24 +1,130 @@
-Copyright (c) 2026 credzba
+NeoEzUO Proprietary License
+===========================
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to use,
-copy, modify, and distribute the Software for any purpose, subject to the
-following conditions:
+Copyright (c) 2026 credzba. All rights reserved.
 
-1. The above copyright notice and this permission notice shall be included in
-   all copies or substantial portions of the Software.
+This license applies to the NeoEzUO-specific code, documentation, and other
+materials created for NeoEzUO ("the NeoEzUO Materials") and to the compiled
+product distributed by the copyright holder ("the Software"). It does not apply
+to third-party portions. Portions derived from Cheffe's EasyUO and the EasyUO
+Reforged Pascal port are under the BSD 2-Clause License; portions derived from
+ClassicUO are under the BSD 2-Clause License; the Lazarus general-purpose icons
+are CC0 1.0; and the .NET runtime is under the MIT License. Their notices and
+license texts are in THIRD-PARTY-NOTICES.md and the licenses/ folder. Nothing
+in this license limits the rights those licenses grant, including the right to
+copy, modify, and redistribute those portions under their own terms. To the
+extent a portion is derived from one of those works, that portion remains under
+the third-party license and is not claimed as NeoEzUO-only code.
 
-2. The copyright holder reserves the right to change the terms of this license
-   or close-source this software at any time for future versions.
+NeoEzUO is closed source for now. No license is granted to the NeoEzUO source
+code.
 
-3. Any version of the Software obtained under this license remains under these
-   terms, but future versions may be released under different terms at the
-   copyright holder's discretion.
+By installing or using the Software, you agree to the terms of this license.
+If you do not agree, do not install or use the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+1. Personal, non-commercial license
+   Subject to this license, you may install and use the compiled Software and
+   the documentation included with it on devices you own or control, for your
+   personal, non-commercial purposes, and make a reasonable number of backup
+   copies for your own use. This includes calling uo.dll from your own
+   EasyUO-compatible scripts or other programs that use the uo.dll API. The
+   license is non-exclusive, non-transferable, revocable, and royalty-free.
+
+   This license does not claim any rights in .euo scripts or other content you
+   create with the Software.
+
+2. Verbatim redistribution
+   You may redistribute complete, unmodified copies of the official release
+   package distributed by the copyright holder, free of charge, provided that:
+
+   a. every file in the package, including this license and the third-party
+      notices, is included unchanged;
+
+   b. you do not charge a fee for the copy and do not include it in a commercial
+      product or service; and
+
+   c. you do not represent the Software as your own or imply that the copyright
+      holder endorses you or your distribution.
+
+   Each recipient of a verbatim copy receives a license under these terms. This
+   permission does not allow you to distribute a modified package or to
+   distribute the Software as part of a commercial offering.
+
+3. Commercial use
+   Commercial use requires a separate written license or agreement from the
+   copyright holder. "Commercial use" means use of the Software in connection
+   with a business, trade, or profession, or in any activity intended to
+   generate revenue or commercial advantage. This includes use by a company or
+   other business organization, use to provide paid services, and use to
+   operate a commercial game server. Personal use by an individual player is not
+   commercial use, even if the player uses the Software on a subscription-based
+   shard.
+
+   To request a commercial license, contact the copyright holder through the
+   official NeoEzUO project page.
+
+4. Restrictions
+   Except as expressly permitted by this license or by applicable law, you may
+   not:
+
+   a. copy (except for backup copies under section 1 and verbatim copies under
+      section 2), publish, distribute, sublicense, sell, rent, lease, or
+      otherwise make the Software available to any third party;
+
+   b. modify, translate, adapt, or create derivative works of the Software;
+
+   c. reverse engineer, decompile, disassemble, or otherwise attempt to derive
+      the source code of the Software; or
+
+   d. remove or alter any copyright, license, or attribution notice.
+
+5. Source code
+   The source code is not distributed under this license. All rights in the
+   source code are reserved by the copyright holder. The copyright holder may
+   publish or license the source under different terms in the future, at their
+   sole discretion. No rights in the source code are granted by implication,
+   estoppel, or otherwise.
+
+6. Third-party portions
+   The Software includes portions under the BSD 2-Clause License and other
+   third-party licenses. Those portions are not relicensed by this license.
+   Their notices and full texts are in THIRD-PARTY-NOTICES.md and the
+   licenses/ folder. You may exercise the rights those licenses grant in those
+   portions, including copying, modifying, and redistributing those portions
+   under their terms.
+
+7. Termination
+   This license terminates automatically if you breach it. On termination you
+   must stop using the Software and delete all copies. Sections 4, 5, 6, 8 and
+   9 survive termination.
+
+8. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT. THE COPYRIGHT
+   HOLDER DOES NOT WARRANT THAT THE SOFTWARE WILL BE UNINTERRUPTED, ERROR-FREE,
+   OR COMPATIBLE WITH ANY PARTICULAR CLIENT OR SERVER.
+
+9. Limitation of liability
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY INDIRECT, INCIDENTAL,
+   SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+   PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS;
+   OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+   WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+   OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF OR INABILITY TO USE THE
+   SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+   Some jurisdictions do not allow the exclusion of certain warranties or the
+   limitation of certain damages, so part of the above may not apply to you.
+
+10. General
+   This license is the entire agreement between you and the copyright holder
+   concerning the Software. If any provision is held unenforceable, the
+   remainder remains in effect. A failure to enforce a provision is not a
+   waiver. You may not assign this license; the copyright holder may assign it
+   without restriction.
+
+NeoEzUO is an independent project. It is not affiliated with, endorsed by, or an
+official continuation of Cheffe's EasyUO, and it is not affiliated with or
+endorsed by Electronic Arts, Broadsword, or the Ultima Online team.

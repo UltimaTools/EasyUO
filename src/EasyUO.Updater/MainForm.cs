@@ -29,7 +29,7 @@ namespace EasyUO.Updater
 
         public MainForm()
         {
-            Text = "EUO Updtr";
+            Text = "NeoEzUO Updater";
             BackColor = AppTheme.Background;
             ForeColor = AppTheme.Text;
             Width = 744;
@@ -128,11 +128,11 @@ namespace EasyUO.Updater
                 deniedWarned = true;
                 MessageBox.Show(
                     this,
-                    "A UO client was found, but EUO Updtr is not allowed to access it.\r\n\r\n"
+                    "A UO client was found, but NeoEzUO Updater is not allowed to access it.\r\n\r\n"
                     + "The client is running with higher privileges (as administrator), so every "
-                    + "scan would come back N/A. Restart EUO Updtr with \"Run as administrator\", "
+                    + "scan would come back N/A. Restart NeoEzUO Updater with \"Run as administrator\", "
                     + "or start the client without administrator rights.",
-                    "EUO Updtr",
+                    "NeoEzUO Updater",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Warning);
             }

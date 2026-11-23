@@ -150,7 +150,7 @@ namespace EasyUO.Menu.Design
         /// <summary>The header a saved file starts with.</summary>
         public static void HeaderLines(MdDocument doc, List<string> lines)
         {
-            lines.Add("; MENU windows made with the EasyUO Reforged MENU Designer "
+            lines.Add("; MENU windows made with the NeoEzUO Menu Designer "
                 + MdTypes.ReforgedVersion);
             lines.Add("; Each form is built by its own sub, which can be called again to rebuild it.");
             lines.Add("menu reforge mode 1.6");

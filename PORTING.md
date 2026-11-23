@@ -1,6 +1,7 @@
-# Porting notes
+# NeoEzUO porting notes
 
-This repository is a C# rewrite of [EasyUO Reforged](../EasyUOReforged), which is itself a
+NeoEzUO (formerly EasyUO Reforged (C#)) is a C# rewrite of
+[EasyUO Reforged](https://github.com/UltimaTools/EasyUOReforged), which is itself a
 Lazarus/Free Pascal port of Cheffe's original Delphi 7 EasyUO. The Pascal repository is the
 **specification**: its code is the behaviour, its tests are the acceptance criteria, and its
 comments carry the reasoning. Nothing here is a redesign.
@@ -22,8 +23,8 @@ the running log of every intentional deviation.
   "unrecognised version leaves the previous values in place" rule) are part of the spec.
 - A failing ported test means the port is wrong, not the test. The only exception is a test
   annotated with a `// DEVIATION:` comment and listed in §6 below.
-- Ship binaries keep their names: `EasyUO.exe`, `EUOMenuDesigner.exe`, `EUOUpdtr.exe`,
-  `uo.dll`.
+- Ship binaries: `NeoEzUO.exe`, `NeoEzUOMenuDesigner.exe`, `NeoEzUOUpdtr.exe`,
+  `uo.dll`. The `uo.dll` filename and its C ABI are compatibility contracts.
 
 ---
 
@@ -35,9 +36,9 @@ the running log of every intentional deviation.
 | `EasyUO.Engine` | `uo/` (except the stack API) | Client attach, client data table, variables, commands, events, tiles, pathfinding. No UI. |
 | `EasyUO.Parser` | `parser/` | Headless by design: no WinForms reference (see §4). |
 | `EasyUO.Menu` | `parser/EuoMenu*.pas` | WinForms MENU 1.5 + 1.6, behind `IMenuEngine`. |
-| `EasyUO.App` | `easyuo/` | `EasyUO.exe`: main window, editor, find, variable tree. |
-| `EasyUO.MenuDesigner` | `tools/EUOMenuDesigner/` | `EUOMenuDesigner.exe`. |
-| `EasyUO.Updater` | `tools/EUOUpdater/` | `EUOUpdtr.exe`. |
+| `EasyUO.App` | `easyuo/` | `NeoEzUO.exe`: main window, editor, find, variable tree. |
+| `EasyUO.MenuDesigner` | `tools/EUOMenuDesigner/` | `NeoEzUOMenuDesigner.exe`. |
+| `EasyUO.Updater` | `tools/EUOUpdater/` | `NeoEzUOUpdtr.exe`. |
 | `EasyUO.UoDll` | `uo.lpr`, `uodef`, `uowrap`, `stack`, `tables` | `uo.dll`: the C ABI external scripts call. |
 
 Assembly names deliberately mirror the Pascal packages, so every old file has one obvious home
@@ -278,7 +279,7 @@ sizes, positions and child control bounds (the outer frame chrome and window sty
 recording machine's, not script geometry). The four `image` captures pass the pixel
 comparison within the recording's 15% rasterisation tolerance (currently 5.4%, 13%, 1% and
 1.6%): the port draws through GDI+ where 1.6 used GDI pens, and keeps the last column of a
-`menu image file` picture that 1.6's OLE loader lost. The executor runs scripts on its worker thread, and `EasyUO.exe` now has a
+`menu image file` picture that 1.6's OLE loader lost. The executor runs scripts on its worker thread, and `NeoEzUO.exe` now has a
 script-tab editor with Run/Pause/Stop/Step, open/save, a live variable view, a shared sandstone
 palette (editor, designer and updater), the EasyUO syntax highlighter, Find/Replace window,
 Ctrl+Space completion, the pause-time call-stack panel and the breakpoint commands (toggle, run

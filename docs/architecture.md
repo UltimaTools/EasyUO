@@ -5,6 +5,10 @@ reading it. For build instructions see
 [Build from source](https://ilpersi.github.io/EasyUOReforged/developers/building/); for the
 scripting language see the [documentation site](https://ilpersi.github.io/EasyUOReforged/).
 
+> This page describes the Pascal reference build that NeoEzUO ports. The C# project
+> map and the differences are in [`PORTING.md`](../PORTING.md); the Pascal unit names
+> below are kept so a value can be traced between the two codebases.
+
 ## Layers
 
 The source is organised bottom-up. Each layer only depends on the ones below it.
@@ -55,7 +59,7 @@ common/   OS-facing primitives  ── package: uocommon
   new client version; keeps its own forked copies of a couple of units) and
   `gen-version.ps1` (the version generator).
 
-## Four build targets, shared through packages
+## Four Pascal build targets, shared through packages
 
 | Project | Output | Purpose |
 |---|---|---|
@@ -79,8 +83,8 @@ it except the DLL smoke test.
 
 ### 64-bit host, 32-bit client
 
-EasyUO Reforged is built `x86_64-win64` only. The classic UO client it automates
-is a 32-bit process.
+The Pascal reference build is `x86_64-win64` only. The classic UO client it
+automates is a 32-bit process.
 
 - `ReadProcessMemory` / `WriteProcessMemory` work across the bitness boundary, so
   `common/access.pas` is bitness-agnostic. Handles that used to be `Integer` in
@@ -182,7 +186,8 @@ as two separate implementations and runs a script under one of them:
 
 Both logics run on the main thread through `TThread.Synchronize`, like any LCL work. The editor's
 status bar shows the logic of each tab's run. The analysis of 1.6, the plan, the design decisions
-and the evidence are in [menu-1.6-analysis.md](menu-1.6-analysis.md).
+and the evidence are in
+[menu-1.6-analysis.md](https://github.com/UltimaTools/EasyUOReforged/blob/main/docs/menu-1.6-analysis.md).
 
 ### The MENU Designer
 
@@ -200,7 +205,9 @@ from scripts. It reuses the 1.6 logic instead of a second copy of its rules:
 - **Table-driven:** `mdtypes.pas` has a row per 1.6 control type; `CheckDocsCoverage.ps1` fails when
   the 1.6 logic gets a type, property or sub-command the designer does not cover.
 
-The plan, its decisions and the file layout are in [menu-designer.md](menu-designer.md).
+The plan, its decisions and the file layout are in
+[menu-designer.md](https://github.com/UltimaTools/EasyUOReforged/blob/main/docs/menu-designer.md);
+the C# tool's user guide is [menu-designer.md](menu-designer.md).
 
 ### Preserved quirks
 

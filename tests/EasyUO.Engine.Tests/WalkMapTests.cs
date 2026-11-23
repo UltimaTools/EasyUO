@@ -307,18 +307,19 @@ namespace EasyUO.Engine.Tests
 
         /// <summary>
         /// Plans a few routes on the installed client's files, printing nodes and milliseconds.
-        /// Explicit: it needs an install (<c>EUO_UO_DIR</c>) and takes seconds. The original read
-        /// the EA install's registry key when the variable was unset; a test should not depend on
-        /// the registry, so here the variable is the only way in.
+        /// Explicit: it needs an install (<c>NEOEZUO_UO_DIR</c>, or the old <c>EUO_UO_DIR</c>) and
+        /// takes seconds. The original read the EA install's registry key when the variable was
+        /// unset; a test should not depend on the registry, so here the variable is the only way in.
         /// </summary>
         [Test]
-        [Explicit("needs a UO client install in EUO_UO_DIR")]
+        [Explicit("needs a UO client install in NEOEZUO_UO_DIR")]
         public void Routes_on_the_real_install_are_found()
         {
-            string dir = Environment.GetEnvironmentVariable("EUO_UO_DIR");
+            string dir = Environment.GetEnvironmentVariable("NEOEZUO_UO_DIR")
+                ?? Environment.GetEnvironmentVariable("EUO_UO_DIR");
             if (string.IsNullOrEmpty(dir) || !File.Exists(Path.Combine(dir, "tiledata.mul")))
             {
-                Assert.Ignore("No UO client install found (set EUO_UO_DIR to its folder to run this test).");
+                Assert.Ignore("No UO client install found (set NEOEZUO_UO_DIR to its folder to run this test).");
             }
 
             dir = dir.TrimEnd('\\', '/') + Path.DirectorySeparatorChar;

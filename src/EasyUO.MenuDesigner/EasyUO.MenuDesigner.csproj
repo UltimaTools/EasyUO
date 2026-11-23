@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>EUOMenuDesigner</AssemblyName>
+    <AssemblyName>NeoEzUOMenuDesigner</AssemblyName>
     <RootNamespace>EasyUO.MenuDesigner</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
@@ -14,6 +14,6 @@
     <ProjectReference Include="..\EasyUO.Menu\EasyUO.Menu.csproj" />
   </ItemGroup>
 
-  <!-- Port of tools/EUOMenuDesigner (md*.pas). Output name kept for compatibility. -->
+  <!-- Port of tools/EUOMenuDesigner (md*.pas). Output: NeoEzUOMenuDesigner.exe. -->
 
 </Project>

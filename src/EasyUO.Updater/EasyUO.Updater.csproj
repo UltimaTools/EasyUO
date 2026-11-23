@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <AssemblyName>EUOUpdtr</AssemblyName>
+    <AssemblyName>NeoEzUOUpdtr</AssemblyName>
     <RootNamespace>EasyUO.Updater</RootNamespace>
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>

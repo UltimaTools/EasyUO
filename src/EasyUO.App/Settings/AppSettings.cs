@@ -4,16 +4,19 @@ using Microsoft.Win32;
 namespace EasyUO.App.Settings
 {
     /// <summary>
-    /// The app's own settings, under <c>HKCU\Software\EasyUO</c> -- the key the Pascal build and
-    /// the original EasyUO already use. Values are written as they change and read back when the
-    /// app starts.
+    /// The app's own settings, under <c>HKCU\Software\NeoEzUO</c>. The first start copies the
+    /// values from the old <c>HKCU\Software\EasyUO</c> key, so an existing installation keeps
+    /// its Find options and recent files. Values are written as they change and read back when
+    /// the app starts.
     ///
     /// A locked-down registry is not a startup failure: a missing key reads as the defaults and a
     /// failed write is dropped, matching the port's handling of the persistent <c>*</c> variables.
     /// </summary>
     public sealed class AppSettings : IDisposable
     {
-        public const string KeyPath = @"Software\EasyUO";
+        public const string KeyPath = @"Software\NeoEzUO";
+
+        private const string LegacyKeyPath = @"Software\EasyUO";
 
         private readonly RegistryKey key;
 
@@ -40,7 +43,56 @@ namespace EasyUO.App.Settings
 
         public static AppSettings Open()
         {
-            return Open(KeyPath);
+            AppSettings settings = Open(KeyPath);
+            settings.Migrate();
+            return settings;
+        }
+
+        /// <summary>
+        /// Copies the known values from the old EasyUO key once, when the new key is empty.
+        /// The old key is only read; the original EasyUO keeps using it unchanged.
+        /// </summary>
+        private void Migrate()
+        {
+            if (key == null)
+            {
+                return;
+            }
+
+            try
+            {
+                if (key.ValueCount > 0)
+                {
+                    return;
+                }
+
+                using (RegistryKey legacy = Registry.CurrentUser.OpenSubKey(LegacyKeyPath))
+                {
+                    if (legacy == null)
+                    {
+                        return;
+                    }
+
+                    string[] names =
+                    {
+                        "DontMoveCursor", "FindOptions", "FindHistory", "ReplaceHistory",
+                        "Reopen", "CallStackVisible",
+                    };
+
+                    foreach (string name in names)
+                    {
+                        object value = legacy.GetValue(name);
+                        if (value != null)
+                        {
+                            key.SetValue(name, value);
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // A failed migration loses the old settings, not the app.
+            }
         }
 
         /// <summary>
